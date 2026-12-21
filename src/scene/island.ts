@@ -47,7 +47,7 @@ function paintRolling(
 function createGrassMaterial(
   uniforms: RollingUniforms,
 ): ReturnType<typeof createToonStandard> {
-  const painted = createToonStandard("#6fad3f", uniforms, {
+  const painted = createToonStandard("#6bc848", uniforms, {
     roughness: 0.92,
     rim: false,
     cacheKey: "grass-base",
@@ -95,28 +95,33 @@ float grassFbm(vec2 p) {
     a *= 0.5;
   }
   return v;
+}
+// Soft ACNH rounded-triangle grass motif
+float acnhTrianglePattern(vec2 p) {
+  vec2 cell = fract(p * 0.65) - 0.5;
+  float d = max(abs(cell.x) * 1.15 + cell.y * 0.65, -cell.y);
+  return 1.0 - smoothstep(0.14, 0.22, d);
 }`,
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-// Organic warm grass — soft clover / triangle flecks, no checkerboard cells.
-float n = grassFbm(vGrassXZ * 1.15);
-float micro = grassFbm(vGrassXZ * 4.8 + 9.0);
-float clover = smoothstep(0.72, 0.92, grassNoise(vGrassXZ * 3.1));
-float tri = step(0.88, grassHash(vGrassXZ * 6.4 + n));
-vec3 cool = vec3(0.30, 0.56, 0.26);
-vec3 warm = vec3(0.52, 0.76, 0.30);
-vec3 sunlit = vec3(0.62, 0.82, 0.38);
-diffuseColor.rgb = mix(cool, warm, n * 0.7 + 0.15);
-diffuseColor.rgb = mix(diffuseColor.rgb, sunlit, micro * 0.28);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.70, 0.34), clover * 0.4);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.48, 0.74, 0.32), tri * 0.22);
+// Linear RGB values for authentic ACNH spring emerald grass (#5ab83c -> #6bc848 -> #7ad654)
+float n = grassFbm(vGrassXZ * 0.45);
+float micro = grassFbm(vGrassXZ * 2.2 + 5.0);
+float tri = acnhTrianglePattern(vGrassXZ);
+vec3 deepEmerald = vec3(0.095, 0.460, 0.042);
+vec3 midEmerald  = vec3(0.148, 0.590, 0.064);
+vec3 sunlitLeaf  = vec3(0.210, 0.690, 0.090);
+vec3 triTint     = vec3(0.115, 0.510, 0.050);
+diffuseColor.rgb = mix(deepEmerald, midEmerald, smoothstep(0.22, 0.78, n));
+diffuseColor.rgb = mix(diffuseColor.rgb, sunlitLeaf, micro * 0.26);
+diffuseColor.rgb = mix(diffuseColor.rgb, triTint, tri * 0.24);
 `,
       );
   };
   painted.material.customProgramCacheKey = () =>
-    `${prevKey?.() ?? ""}|grass-organic-v3`;
+    `${prevKey?.() ?? ""}|grass-acnh-emerald-v4`;
   painted.material.needsUpdate = true;
   return painted;
 }
@@ -143,8 +148,8 @@ function addMergedPathRibbons(
   uniforms: RollingUniforms,
   width: number,
 ): void {
-  const dirt = createToonStandard("#c4a06a", uniforms, { roughness: 0.94 });
-  const stone = createToonStandard("#d2c2a0", uniforms, { roughness: 0.9 });
+  const dirt = createToonStandard("#e6d1a0", uniforms, { roughness: 0.92, rim: false });
+  const stone = createToonStandard("#ead8ab", uniforms, { roughness: 0.88, rim: false });
   const dirtParts: Mesh[] = [];
   const stoneParts: Mesh[] = [];
 
@@ -234,15 +239,15 @@ export function createIsland(uniforms: RollingUniforms): IslandHandles {
 
   const grass = createGrassMaterial(uniforms);
   const dirt = createToonStandard("#c4a06a", uniforms, { roughness: 0.95 });
-  const sand = createToonStandard("#e8d4a0", uniforms, {
-    roughness: 0.9,
+  const sand = createToonStandard("#f3e0a2", uniforms, {
+    roughness: 0.88,
     rim: false,
   });
-  const wetSand = createToonStandard("#d4c08a", uniforms, {
-    roughness: 0.78,
+  const wetSand = createToonStandard("#dec480", uniforms, {
+    roughness: 0.76,
     rim: false,
   });
-  const plaza = createToonStandard("#d9c39a", uniforms, { roughness: 0.88 });
+  const plaza = createToonStandard("#ead8ab", uniforms, { roughness: 0.88, rim: false });
   const pondRing = createToonStandard("#cbb48a", uniforms, { roughness: 0.9 });
 
   const groundGeo = new CircleGeometry(ISLAND_RADIUS, 72);
@@ -254,13 +259,12 @@ export function createIsland(uniforms: RollingUniforms): IslandHandles {
       const z = pos.getZ(i);
       const r = Math.hypot(x, z);
       const hill =
-        Math.sin(x * 0.18) * Math.cos(z * 0.15) * 0.38 +
-        Math.sin((x + z) * 0.11) * 0.22;
-      const flatten = Math.min(1, r / 6);
-      // Flatten pond bowl.
+        (Math.sin(x * 0.16) * Math.cos(z * 0.14) * 0.5 + 0.5) * 0.24 +
+        (Math.sin((x + z) * 0.10) * 0.5 + 0.5) * 0.12;
+      const flatten = Math.min(1, Math.max(0, (r - 5.0) / 6.0));
       const pondDist = Math.hypot(x - POND.x, z - POND.z);
-      const bowl = pondDist < POND.radius + 1.2 ? -0.18 * (1 - pondDist / (POND.radius + 1.2)) : 0;
-      pos.setY(i, hill * flatten * (1 - r / ISLAND_RADIUS) + bowl);
+      const bowl = pondDist < POND.radius + 1.2 ? -0.22 * (1 - pondDist / (POND.radius + 1.2)) : 0;
+      pos.setY(i, 0.015 + hill * flatten * (1 - r / ISLAND_RADIUS) + bowl);
     }
     pos.needsUpdate = true;
     groundGeo.computeVertexNormals();
@@ -274,11 +278,11 @@ export function createIsland(uniforms: RollingUniforms): IslandHandles {
 
   // Closed low skirt — open tall cylinders caused vertical horizon bands.
   const cliff = new Mesh(
-    new CylinderGeometry(ISLAND_RADIUS, ISLAND_RADIUS + 0.35, 0.85, 48, 1, false),
+    new CylinderGeometry(ISLAND_RADIUS, ISLAND_RADIUS + 0.35, 0.85, 48, 1, true),
     dirt.material,
   );
   paintRolling(cliff, dirt.material, dirt.depth);
-  cliff.position.y = -0.42;
+  cliff.position.y = -0.44;
   cliff.castShadow = false;
 
   const beachGeo = new RingGeometry(ISLAND_RADIUS - 0.15, BEACH_RADIUS, 72);

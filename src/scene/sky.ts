@@ -14,13 +14,13 @@ export type SkyHandles = {
   };
 };
 
-/** Luminous ACNH daylight dome — no polar-UV streaks at the horizon. */
+/** Luminous ACNH daylight dome — vibrant azure zenith and soft cumulus clouds. */
 export function createSkyDome(): SkyHandles {
   const uniforms = {
     uTime: { value: 0 },
-    uZenith: { value: new Color("#4fa8f5") },
-    uHorizon: { value: new Color("#c6ecff") },
-    uSunHalo: { value: new Color("#ffe8b8") },
+    uZenith: { value: new Color("#2e92f2") },
+    uHorizon: { value: new Color("#a8e2ff") },
+    uSunHalo: { value: new Color("#fff2cc") },
   };
 
   const material = new ShaderMaterial({
@@ -80,22 +80,19 @@ void main() {
   vec3 dir = normalize(vWorldDir);
   float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
 
-  vec3 col = mix(uHorizon, uZenith, smoothstep(0.12, 0.88, h));
-  col = mix(col, vec3(0.78, 0.93, 1.0), (1.0 - smoothstep(0.0, 0.28, h)) * 0.28);
+  vec3 col = mix(uHorizon, uZenith, smoothstep(0.10, 0.85, h));
 
   vec3 sunDir = normalize(uSunDir);
-  float sun = pow(max(0.0, dot(dir, sunDir)), 18.0);
+  float sun = pow(max(0.0, dot(dir, sunDir)), 20.0);
   float glow = pow(max(0.0, dot(dir, sunDir)), 4.0);
-  col += uSunHalo * (sun * 0.85 + glow * 0.18);
+  col += uSunHalo * (sun * 0.75 + glow * 0.14);
 
-  // Spherical cloud UVs — no 1/y polar stretch → no vertical white bands.
   float lon = atan(dir.z, dir.x);
   float lat = asin(clamp(dir.y, -1.0, 1.0));
   vec2 uv = vec2(lon * 1.1 + uTime * 0.012, lat * 2.2 + uTime * 0.003);
-  float clouds = smoothstep(0.52, 0.82, fbm(uv * 1.8) * 0.65 + fbm(uv * 3.6 + 2.7) * 0.35);
-  // Fade clouds near horizon and zenith so the rim stays clean azure.
-  clouds *= smoothstep(0.12, 0.38, h) * (1.0 - smoothstep(0.72, 0.95, h));
-  col = mix(col, vec3(1.0, 0.99, 0.98), clouds * 0.5);
+  float clouds = smoothstep(0.50, 0.80, fbm(uv * 1.8) * 0.65 + fbm(uv * 3.6 + 2.7) * 0.35);
+  clouds *= smoothstep(0.14, 0.40, h) * (1.0 - smoothstep(0.74, 0.96, h));
+  col = mix(col, vec3(1.0, 0.995, 0.985), clouds * 0.55);
 
   gl_FragColor = vec4(col, 1.0);
 }

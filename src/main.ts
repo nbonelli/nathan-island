@@ -49,7 +49,7 @@ import {
 } from "./scene/critters";
 import { createVillageHouses, updateHouseSmoke } from "./scene/houses";
 import { createIsland } from "./scene/island";
-import { HOME_PADS } from "./scene/layout";
+import { HOME_PADS, SANCTUARY } from "./scene/layout";
 import { createSanctuary, updateMonuments } from "./scene/monuments";
 import { createBenches, createFallenFruit } from "./scene/props";
 import {
@@ -113,6 +113,20 @@ for (const bench of benches) scene.add(bench.group);
 
 const player = createVillager({ shirt: "#d9844a", accent: "#5a3b28" }, rolling);
 player.group.position.set(0, 0, 8);
+// Optional spawn: ?at=sanctuary | ?at=pond | ?at=x,z
+const spawnAt = new URLSearchParams(window.location.search).get("at");
+if (spawnAt === "sanctuary") {
+  player.group.position.set(SANCTUARY.x, 0, SANCTUARY.z + 3.2);
+} else if (spawnAt === "pond") {
+  player.group.position.set(-11.5, 0, 11.5);
+} else if (spawnAt) {
+  const parts = spawnAt.split(",");
+  const sx = Number(parts[0]);
+  const sz = Number(parts[1]);
+  if (Number.isFinite(sx) && Number.isFinite(sz)) {
+    player.group.position.set(sx, 0, sz);
+  }
+}
 scene.add(player.group);
 let playerWalkPhase = 0;
 let playerLift = 0;

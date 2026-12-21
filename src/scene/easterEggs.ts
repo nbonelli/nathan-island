@@ -13,6 +13,7 @@ import {
   Shape,
   SphereGeometry,
   SRGBColorSpace,
+  TextureLoader,
   TorusGeometry,
   TubeGeometry,
   Vector3,
@@ -36,151 +37,12 @@ export type EasterEggHandles = {
   update: (time: number) => void;
 };
 
-/** High-resolution 1024×640 Super-Earth / Helldivers 2 banner in sRGB. */
-function helldiversFlagTexture(): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 640;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("2D canvas unavailable");
-
-  // Deep Super-Earth night blue field with subtle diagonal sheen
-  const bg = ctx.createLinearGradient(0, 0, 1024, 640);
-  bg.addColorStop(0, "#10244a");
-  bg.addColorStop(0.5, "#1a386e");
-  bg.addColorStop(1, "#122954");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1024, 640);
-
-  // Subtle diagonal heraldic bands
-  ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
-  ctx.beginPath();
-  ctx.moveTo(0, 140);
-  ctx.lineTo(1024, 0);
-  ctx.lineTo(1024, 180);
-  ctx.lineTo(0, 320);
-  ctx.closePath();
-  ctx.fill();
-
-  // Bold bright gold double border (#f5c518)
-  ctx.strokeStyle = "#f5c518";
-  ctx.lineWidth = 24;
-  ctx.strokeRect(20, 20, 984, 600);
-  ctx.lineWidth = 6;
-  ctx.strokeRect(48, 48, 928, 544);
-
-  // Corner stars
-  const drawStar = (cx: number, cy: number, r: number) => {
-    ctx.fillStyle = "#f5c518";
-    ctx.beginPath();
-    for (let i = 0; i < 8; i += 1) {
-      const ang = (i * Math.PI) / 4;
-      const rad = i % 2 === 0 ? r : r * 0.36;
-      const px = cx + Math.cos(ang) * rad;
-      const py = cy + Math.sin(ang) * rad;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fill();
-  };
-  drawStar(98, 98, 22);
-  drawStar(926, 98, 22);
-  drawStar(98, 542, 22);
-  drawStar(926, 542, 22);
-
-  // Sweeping Super-Earth golden wings behind skull
-  ctx.fillStyle = "#f5c518";
-  for (const dir of [-1, 1]) {
-    ctx.save();
-    ctx.translate(512, 275);
-    ctx.scale(dir, 1);
-    // 3 sharp stylized wing feathers
-    for (let f = 0; f < 3; f += 1) {
-      ctx.beginPath();
-      ctx.moveTo(76, -15 + f * 32);
-      ctx.lineTo(295 - f * 36, -78 + f * 44);
-      ctx.lineTo(265 - f * 32, -42 + f * 42);
-      ctx.lineTo(84, 10 + f * 30);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  // Central Super-Earth emblem ring
-  ctx.strokeStyle = "#f5c518";
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.arc(512, 270, 118, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.fillStyle = "#0e1f40";
-  ctx.beginPath();
-  ctx.arc(512, 270, 110, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Iconic Helldivers 2 stylized angular golden skull
-  ctx.fillStyle = "#f5c518";
-  // Cranium dome
-  ctx.beginPath();
-  ctx.arc(512, 246, 74, Math.PI * 1.05, Math.PI * 1.95);
-  ctx.lineTo(584, 272);
-  ctx.lineTo(562, 314);
-  ctx.lineTo(552, 356);
-  ctx.lineTo(472, 356);
-  ctx.lineTo(462, 314);
-  ctx.lineTo(440, 272);
-  ctx.closePath();
-  ctx.fill();
-
-  // Dark angular eye sockets (classic Helldivers visor-brow look)
-  ctx.fillStyle = "#0e1f40";
-  ctx.beginPath();
-  ctx.moveTo(458, 250);
-  ctx.lineTo(502, 264);
-  ctx.lineTo(494, 294);
-  ctx.lineTo(462, 286);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(566, 250);
-  ctx.lineTo(522, 264);
-  ctx.lineTo(530, 294);
-  ctx.lineTo(562, 286);
-  ctx.closePath();
-  ctx.fill();
-
-  // Nasal triangle
-  ctx.beginPath();
-  ctx.moveTo(512, 286);
-  ctx.lineTo(500, 314);
-  ctx.lineTo(524, 314);
-  ctx.closePath();
-  ctx.fill();
-
-  // Segmented teeth slits
-  for (let t = -2; t <= 2; t += 1) {
-    ctx.fillRect(512 + t * 15 - 3, 330, 6, 28);
-  }
-
-  // Top center star above emblem
-  drawStar(512, 114, 28);
-
-  // Crisp gold typography
-  ctx.fillStyle = "#f5c518";
-  ctx.font = "900 58px 'Trebuchet MS', sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("SUPER-TERRE", 512, 472);
-
-  ctx.fillStyle = "#ffe580";
-  ctx.font = "bold 36px 'Trebuchet MS', sans-serif";
-  ctx.fillText("DOUCE LIBERTÉ", 512, 530);
-
-  const tex = new CanvasTexture(canvas);
+/** Official Helldivers 2 Super Earth flag texture loaded in sRGB. */
+function loadOfficialHelldiversFlagTexture() {
+  const loader = new TextureLoader();
+  const base = import.meta.env.BASE_URL || "/";
+  const tex = loader.load(`${base}textures/helldivers-super-earth-flag.png`);
   tex.colorSpace = SRGBColorSpace;
-  tex.needsUpdate = true;
   return tex;
 }
 
@@ -225,12 +87,12 @@ function createHelldiversCorner(
   finial.position.set(-0.2, 3.6, 0);
 
   // Flag cloth — WHITE base color so the texture is NEVER darkened, plus subtle emissive for vivid legibility!
-  const flagTex = helldiversFlagTexture();
+  const flagTex = loadOfficialHelldiversFlagTexture();
   const flagMat = createToonStandard("#ffffff", uniforms, {
     flatShading: false,
     roughness: 0.65,
     rim: false,
-    cacheKey: "helldivers-flag-v2",
+    cacheKey: "helldivers-flag-official",
   });
   flagMat.material.map = flagTex;
   flagMat.material.emissive = new Color("#ffffff");
@@ -239,9 +101,9 @@ function createHelldiversCorner(
   flagMat.material.side = DoubleSide;
   flagMat.material.needsUpdate = true;
 
-  const flagGeo = new PlaneGeometry(1.85, 1.15, 18, 8);
+  const flagGeo = new PlaneGeometry(1.95, 1.3, 18, 8);
   // Shift geometry so x=0 is attached right to the pole
-  flagGeo.translate(0.925, 0, 0);
+  flagGeo.translate(0.975, 0, 0);
   const flagBasePos = new Float32Array(flagGeo.attributes.position ? flagGeo.attributes.position.array : []);
   const flag = new Mesh(flagGeo, flagMat.material);
   flag.position.set(-0.16, 2.95, 0);

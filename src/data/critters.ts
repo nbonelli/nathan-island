@@ -6,7 +6,7 @@ export type CritterId =
   | "dragonfly"
   | "ladybug"
   | "firefly"
-  | "koi"
+  | "dorade"
   | "bass"
   | "clownfish"
   | "salmon"
@@ -68,13 +68,13 @@ export const CRITTERS: CritterDef[] = [
     color: "#f2e28a",
   },
   {
-    id: "koi",
+    id: "dorade",
     kind: "fish",
-    name: "Carpe Koï",
-    pun: "Koï-llabore volontiers avec le courant, jamais avec un rebase forcé.",
+    name: "Dorade Royale",
+    pun: "Dorade qui dorade : elle scale le courant comme un epic bien découpé.",
     anecdote:
       "Traque les millisecondes de rendu : draw calls, layout shifts et scores PageSpeed en conditions réelles.",
-    color: "#f08aa0",
+    color: "#e8c86a",
   },
   {
     id: "bass",

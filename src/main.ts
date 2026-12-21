@@ -8,6 +8,7 @@ import {
   Fog,
   Group,
   HemisphereLight,
+  Mesh,
   PCFSoftShadowMap,
   PerspectiveCamera,
   Raycaster,
@@ -47,6 +48,7 @@ import {
   updateContactShadows,
 } from "./scene/contactShadows";
 import {
+  animateHeldCritter,
   createCritterWorld,
   nearestBug,
   nearestFishShadow,
@@ -62,9 +64,18 @@ import {
   createRollingUniforms,
   setRollingWorldEnabled,
 } from "./scene/rollingWorld";
-import { createNetTool, createRodTool } from "./scene/tools";
+import {
+  createCatchStars,
+  createFishingLine,
+  createNetTool,
+  createRodTool,
+  createSplashRing,
+  createWorldBobber,
+  updateFishingLine,
+} from "./scene/tools";
 import { createVegetation, updateDistanceCulling } from "./scene/vegetation";
 import { mountOverlay } from "./ui/overlay";
+import { DOCK } from "./scene/layout";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#scene");
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -130,6 +141,8 @@ if (spawnAt === "sanctuary") {
   player.group.position.set(SANCTUARY.x, 0, SANCTUARY.z + 3.2);
 } else if (spawnAt === "pond") {
   player.group.position.set(-11.5, 0, 11.5);
+} else if (spawnAt === "dock") {
+  player.group.position.set(DOCK.x, 0, DOCK.z - 1.2);
 } else if (spawnAt) {
   const parts = spawnAt.split(",");
   const sx = Number(parts[0]);
@@ -146,6 +159,13 @@ let sitting = false;
 const netTool = createNetTool(rolling);
 const rodTool = createRodTool(rolling);
 player.toolSlot.add(netTool, rodTool);
+const worldBobber = createWorldBobber(rolling);
+const fishingLine = createFishingLine();
+const splashRing = createSplashRing(rolling);
+const catchStars = createCatchStars(rolling);
+scene.add(worldBobber, fishingLine, splashRing, catchStars);
+const tipWorld = new Vector3();
+const bobberWorld = new Vector3();
 
 const npcActors = NPCS.map((npc) => {
   const actor = createNpcActor(npc, rolling);
@@ -184,10 +204,19 @@ type FishSession = {
   nextTap: number;
   waitingHook: boolean;
   hookWindow: number;
+  bobberX: number;
+  bobberZ: number;
+};
+type CatchShowcase = {
+  actor: CritterActor;
+  t: number;
+  faceYaw: number;
 };
 let fishSession: FishSession | null = null;
+let catchShowcase: CatchShowcase | null = null;
 let swingT = 0;
 let celebrateT = 0;
+let splashT = 0;
 
 const syncTools = (slot: 0 | 1 | 2) => {
   netTool.visible = slot === 1;
@@ -287,22 +316,54 @@ function tryMove(nx: number, nz: number): void {
   player.group.position.z = slid.z;
 }
 
-function catchCritter(actor: CritterActor): void {
+function clearFishingVisuals(): void {
+  worldBobber.visible = false;
+  fishingLine.visible = false;
+  splashRing.visible = false;
+}
+
+function startCatchShowcase(actor: CritterActor): void {
   actor.caught = true;
-  actor.group.visible = false;
   if (actor.shadow) actor.shadow.visible = false;
-  overlay.openCapture(actor.def);
-  overlay.markCaught(actor.def.id);
-  celebrateT = 2.2;
+  actor.group.userData.showcase = true;
+  actor.group.visible = true;
+  actor.group.scale.setScalar(actor.def.kind === "fish" ? 1.35 : 1.6);
+  // Face the camera (south-ish relative to follow cam behind player).
+  const faceYaw = Math.atan2(
+    camera.position.x - player.group.position.x,
+    camera.position.z - player.group.position.z,
+  );
+  player.group.rotation.y = faceYaw;
+  catchShowcase = { actor, t: 2.4, faceYaw };
+  catchStars.visible = true;
+  celebrateT = 2.6;
   player.setWave(1);
-  window.setTimeout(() => player.setWave(0), 900);
   for (const runtime of npcRuntimes) {
     const dist = Math.hypot(
       player.group.position.x - runtime.actor.group.position.x,
       player.group.position.z - runtime.actor.group.position.z,
     );
-    if (dist < 6) showEmote(runtime, "clap", emoteLayer, 1.8);
+    if (dist < 7) showEmote(runtime, "clap", emoteLayer, 2.0);
   }
+}
+
+function finishCatchShowcase(): void {
+  if (!catchShowcase) return;
+  const { actor } = catchShowcase;
+  actor.group.userData.showcase = false;
+  actor.group.visible = false;
+  actor.group.scale.setScalar(1);
+  catchStars.visible = false;
+  player.setWave(0);
+  overlay.openCapture(actor.def);
+  overlay.markCaught(actor.def.id);
+  catchShowcase = null;
+}
+
+function catchCritter(actor: CritterActor): void {
+  clearFishingVisuals();
+  fishSession = null;
+  startCatchShowcase(actor);
 }
 
 function onResize(): void {
@@ -345,7 +406,11 @@ function tick(): void {
     window.setTimeout(() => player.setWave(0), 700);
   }
 
-  updateCritters(critters.actors, clock.elapsedTime);
+  updateCritters(critters.actors, clock.elapsedTime, {
+    bobber: fishSession
+      ? bobberWorld.set(fishSession.bobberX, -0.35, fishSession.bobberZ)
+      : null,
+  });
 
   const nearbyMonument = updateMonuments(
     sanctuary.actors,
@@ -430,6 +495,9 @@ function tick(): void {
   if (input.consumeInteract()) {
     if (overlay.isCaptureOpen()) {
       overlay.closeCapture();
+    } else if (catchShowcase) {
+      // Wait for showcase to finish — E skips to card.
+      finishCatchShowcase();
     } else if (overlay.isMonumentOpen()) {
       overlay.closeMonument();
     } else if (overlay.isDialogueOpen()) {
@@ -445,17 +513,29 @@ function tick(): void {
       swingT = 0.35;
       catchCritter(bug);
     } else if (tool === 2 && fishSession?.waitingHook) {
+      splashT = 0.55;
+      splashRing.visible = true;
+      splashRing.position.set(fishSession.bobberX, -0.35, fishSession.bobberZ);
       catchCritter(fishSession.actor);
-      fishSession = null;
     } else if (tool === 2 && fish && !fishSession) {
+      const shadow = fish.shadow!;
+      const bx = shadow.position.x;
+      const bz = shadow.position.z;
       fishSession = {
         actor: fish,
         taps: 0,
-        nextTap: clock.elapsedTime + 0.6,
+        nextTap: clock.elapsedTime + 0.55,
         waitingHook: false,
         hookWindow: 0,
+        bobberX: bx,
+        bobberZ: bz,
       };
+      worldBobber.visible = true;
+      worldBobber.position.set(bx, -0.32, bz);
       faceFish(fish);
+      splashT = 0.35;
+      splashRing.visible = true;
+      splashRing.position.set(bx, -0.35, bz);
     } else if (tool === 0 && nearbyTree) {
       const color =
         nearbyTree.fruit === "apple"
@@ -482,12 +562,24 @@ function tick(): void {
   }
 
   if (fishSession && !fishSession.waitingHook) {
+    // Bobber breathes on the water.
+    worldBobber.position.set(
+      fishSession.bobberX,
+      -0.32 + Math.sin(clock.elapsedTime * 6) * 0.03,
+      fishSession.bobberZ,
+    );
     if (clock.elapsedTime >= fishSession.nextTap) {
       fishSession.taps += 1;
-      fishSession.actor.group.rotation.y += 0.8;
+      splashT = 0.28;
+      splashRing.visible = true;
+      splashRing.position.set(fishSession.bobberX, -0.35, fishSession.bobberZ);
+      if (fishSession.actor.shadow) {
+        fishSession.actor.shadow.rotation.y += 0.9;
+      }
       if (fishSession.taps >= 1 + Math.floor(Math.random() * 3)) {
         fishSession.waitingHook = true;
-        fishSession.hookWindow = 1.6;
+        fishSession.hookWindow = 1.7;
+        splashT = 0.5;
         for (const runtime of npcRuntimes) {
           const dist = Math.hypot(
             player.group.position.x - runtime.actor.group.position.x,
@@ -496,15 +588,75 @@ function tick(): void {
           if (dist < 8) showEmote(runtime, "surprise", emoteLayer, 1.2);
         }
       } else {
-        fishSession.nextTap = clock.elapsedTime + 0.55 + Math.random() * 0.4;
+        fishSession.nextTap = clock.elapsedTime + 0.5 + Math.random() * 0.45;
       }
     }
   }
   if (fishSession?.waitingHook) {
+    worldBobber.position.y = -0.28 + Math.sin(clock.elapsedTime * 14) * 0.06;
     fishSession.hookWindow -= dt;
     if (fishSession.hookWindow <= 0) {
+      clearFishingVisuals();
       fishSession = null;
     }
+  }
+
+  // Fishing line tip → bobber.
+  if (fishSession && rodTool.visible) {
+    const tip = rodTool.userData.tip as Mesh | undefined;
+    if (tip) {
+      tip.getWorldPosition(tipWorld);
+      bobberWorld.set(
+        fishSession.bobberX,
+        worldBobber.position.y,
+        fishSession.bobberZ,
+      );
+      updateFishingLine(
+        fishingLine,
+        tipWorld,
+        bobberWorld,
+        fishSession.waitingHook ? 0.15 : 0.4,
+      );
+    }
+  } else if (!fishSession) {
+    fishingLine.visible = false;
+  }
+
+  if (splashT > 0) {
+    splashT -= dt;
+    const s = 0.6 + (0.55 - Math.min(splashT, 0.55)) * 2.2;
+    splashRing.scale.setScalar(s);
+    const mat = splashRing.material;
+    if (!Array.isArray(mat) && "opacity" in mat) {
+      mat.opacity = Math.max(0, splashT * 1.4);
+    }
+    if (splashT <= 0) splashRing.visible = false;
+  }
+
+  if (catchShowcase) {
+    catchShowcase.t -= dt;
+    player.group.rotation.y = catchShowcase.faceYaw;
+    hasWalkTarget = false;
+    const held = catchShowcase.actor.group;
+    held.position.set(
+      player.group.position.x + Math.sin(catchShowcase.faceYaw) * 0.35,
+      1.55 + Math.sin(clock.elapsedTime * 8) * 0.04,
+      player.group.position.z + Math.cos(catchShowcase.faceYaw) * 0.35,
+    );
+    held.rotation.y = clock.elapsedTime * 2.5;
+    animateHeldCritter(catchShowcase.actor, clock.elapsedTime);
+    player.rightArm.rotation.x = -2.1;
+    catchStars.position.copy(held.position);
+    catchStars.children.forEach((star, i) => {
+      const ang = (star.userData.angle as number) + clock.elapsedTime * 2;
+      const rad = 0.35 + (i % 3) * 0.12;
+      star.position.set(
+        Math.cos(ang) * rad,
+        Math.sin(clock.elapsedTime * 4 + i) * 0.2,
+        Math.sin(ang) * rad,
+      );
+    });
+    if (catchShowcase.t <= 0) finishCatchShowcase();
   }
 
   if (swingT > 0) {
@@ -513,7 +665,7 @@ function tick(): void {
   }
 
   let moving = false;
-  if (!overlay.isDialogueOpen() && !sitting) {
+  if (!overlay.isDialogueOpen() && !sitting && !catchShowcase) {
     if (axes.x !== 0 || axes.z !== 0) {
       hasWalkTarget = false;
       const len = Math.hypot(axes.x, axes.z) || 1;
@@ -571,13 +723,19 @@ function tick(): void {
     });
   }
 
-  const wantZoom = overlay.isCaptureOpen()
-    ? CAM_CATCH_ZOOM
-    : overlay.isDialogueOpen()
-      ? CAM_DIALOGUE_ZOOM
-      : 1;
+  const wantZoom =
+    catchShowcase || overlay.isCaptureOpen()
+      ? CAM_CATCH_ZOOM
+      : overlay.isDialogueOpen()
+        ? CAM_DIALOGUE_ZOOM
+        : 1;
   camZoom += (wantZoom - camZoom) * (1 - Math.exp(-dt * 3.4));
-  const lookY = overlay.isCaptureOpen() ? 1.45 : overlay.isDialogueOpen() ? 1.25 : 1.05;
+  const lookY =
+    catchShowcase || overlay.isCaptureOpen()
+      ? 1.55
+      : overlay.isDialogueOpen()
+        ? 1.25
+        : 1.05;
   const camTarget = new Vector3(
     player.group.position.x + CAM_OFFSET.x * camZoom,
     CAM_OFFSET.y * (0.88 + camZoom * 0.12),
@@ -637,8 +795,9 @@ function tick(): void {
 }
 
 function faceFish(actor: CritterActor): void {
-  const dx = actor.group.position.x - player.group.position.x;
-  const dz = actor.group.position.z - player.group.position.z;
+  const target = actor.shadow ?? actor.group;
+  const dx = target.position.x - player.group.position.x;
+  const dz = target.position.z - player.group.position.z;
   player.group.rotation.y = Math.atan2(dx, dz);
 }
 

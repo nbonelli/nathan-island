@@ -1,4 +1,4 @@
-import { CRITTERS, type CritterDef } from "../data/critters";
+import { CRITTER_TOTAL, CRITTERS, type CritterDef } from "../data/critters";
 import type { MonumentDef } from "../data/monuments";
 import { CONTACT_LINKS, NPCS, type NpcDefinition } from "../data/npcs";
 
@@ -11,6 +11,7 @@ export type OverlayHandles = {
   closeDialogue: () => void;
   openMonument: (monument: MonumentDef) => void;
   closeMonument: () => void;
+  openInspect: (title: string, line: string) => void;
   openCapture: (critter: CritterDef) => void;
   closeCapture: () => void;
   isDialogueOpen: () => boolean;
@@ -87,10 +88,11 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
   const nameEl = el("p", "dialogue-name");
   const topicEl = el("p", "dialogue-topic");
   const lineEl = el("p", "dialogue-line");
+  const choicesEl = el("div", "dialogue-choices");
   const linksEl = el("div", "dialogue-links");
   const nextBtn = el("button", "btn leaf", "Suite");
   nextBtn.type = "button";
-  card.append(nameEl, topicEl, lineEl, linksEl, nextBtn);
+  card.append(nameEl, topicEl, lineEl, choicesEl, linksEl, nextBtn);
   dialogue.append(card);
 
   const monumentPanel = el("div", "dialogue hidden");
@@ -133,7 +135,7 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
   encyclopedia.setAttribute("aria-label", "Encyclopédie de l'île");
   const encHead = el("div", "drawer-head");
   const encTitle = el("h2", undefined, "Encyclopédie de l'île");
-  const encCount = el("span", "enc-count", "0/10");
+  const encCount = el("span", "enc-count", "0/12");
   const encClose = el("button", "btn cream", "Fermer");
   encClose.type = "button";
   encHead.append(encTitle, encCount, encClose);
@@ -181,7 +183,7 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
     el(
       "p",
       undefined,
-      "Nathan Bonelli — software engineer chez Theodo FinTech, certifié Claude Certified Architect – Foundations (CCAR-F).",
+      "Diplômé de l’EPITA · Software Engineer chez Theodo FinTech · Claude Certified Architect (CCAR-F) · LegalPlace & Cetelem.",
     ),
   );
   for (const npc of NPCS) {
@@ -238,6 +240,10 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
   let dialogueOpen = false;
   let monumentOpen = false;
   let captureOpen = false;
+  let showingChoices = false;
+  let replyQueue: string[] = [];
+  let replyIndex = 0;
+  let pendingBye = false;
 
   const syncPerfVisibility = () => {
     const blocked =
@@ -251,7 +257,7 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
   };
 
   const refreshEncyclopedia = () => {
-    encCount.textContent = `${caught.size}/10`;
+    encCount.textContent = `${caught.size}/${CRITTER_TOTAL}`;
     for (const critter of CRITTERS) {
       const article = encEntries.get(critter.id);
       if (!article) continue;
@@ -264,28 +270,75 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
     }
   };
 
+  const renderChoices = () => {
+    if (!active) return;
+    showingChoices = true;
+    replyQueue = [];
+    replyIndex = 0;
+    pendingBye = false;
+    choicesEl.replaceChildren();
+    linksEl.replaceChildren();
+    nextBtn.classList.add("hidden");
+    lineEl.textContent = "Que veux-tu savoir ?";
+    for (const choice of active.choices) {
+      const btn = el("button", "btn cream dialogue-choice", choice.label);
+      btn.type = "button";
+      btn.addEventListener("click", () => {
+        if (choice.id === "bye") {
+          pendingBye = true;
+        }
+        replyQueue = [...choice.reply];
+        replyIndex = 0;
+        showingChoices = false;
+        choicesEl.replaceChildren();
+        lineEl.textContent = replyQueue[0] ?? "";
+        nextBtn.classList.remove("hidden");
+        nextBtn.textContent =
+          replyQueue.length <= 1
+            ? pendingBye
+              ? "Fermer"
+              : "Autres questions"
+            : "Suite";
+        if (pendingBye && replyQueue.length <= 1) {
+          linksEl.replaceChildren();
+          for (const link of active!.links) {
+            const a = el("a", "btn cream", link.label);
+            a.href = link.href;
+            a.target = "_blank";
+            a.rel = "noreferrer";
+            linksEl.append(a);
+          }
+        }
+      });
+      choicesEl.append(btn);
+    }
+  };
+
   const renderLine = () => {
     if (!active) return;
     nameEl.textContent = active.name;
-    topicEl.textContent = active.topic;
-    lineEl.textContent = active.lines[lineIndex] ?? "";
+    topicEl.textContent = `${active.role} · ${active.topic}`;
+    choicesEl.replaceChildren();
     linksEl.replaceChildren();
-    const last = lineIndex >= active.lines.length - 1;
-    nextBtn.textContent = last ? "Fermer" : "Suite";
-    if (last) {
-      for (const link of active.links) {
-        const a = el("a", "btn cream", link.label);
-        a.href = link.href;
-        a.target = "_blank";
-        a.rel = "noreferrer";
-        linksEl.append(a);
-      }
+    showingChoices = false;
+    pendingBye = false;
+    const lastIntro = lineIndex >= active.lines.length - 1;
+    if (!lastIntro) {
+      lineEl.textContent = active.lines[lineIndex] ?? "";
+      nextBtn.classList.remove("hidden");
+      nextBtn.textContent = "Suite";
+      return;
     }
+    // After intro → interactive Q&A.
+    renderChoices();
   };
 
   const closeDialogue = () => {
     dialogueOpen = false;
     active = null;
+    showingChoices = false;
+    replyQueue = [];
+    choicesEl.replaceChildren();
     dialogue.classList.add("hidden");
     hint.classList.remove("hidden");
     syncPerfVisibility();
@@ -307,8 +360,39 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
 
   nextBtn.addEventListener("click", () => {
     if (!active) return;
+    // Advancing a choice reply.
+    if (replyQueue.length > 0) {
+      if (replyIndex < replyQueue.length - 1) {
+        replyIndex += 1;
+        lineEl.textContent = replyQueue[replyIndex] ?? "";
+        nextBtn.textContent =
+          replyIndex >= replyQueue.length - 1
+            ? pendingBye
+              ? "Fermer"
+              : "Autres questions"
+            : "Suite";
+        if (pendingBye && replyIndex >= replyQueue.length - 1) {
+          linksEl.replaceChildren();
+          for (const link of active.links) {
+            const a = el("a", "btn cream", link.label);
+            a.href = link.href;
+            a.target = "_blank";
+            a.rel = "noreferrer";
+            linksEl.append(a);
+          }
+        }
+        return;
+      }
+      if (pendingBye) {
+        closeDialogue();
+        return;
+      }
+      renderChoices();
+      return;
+    }
     if (lineIndex >= active.lines.length - 1) {
-      closeDialogue();
+      if (showingChoices) return;
+      renderChoices();
       return;
     }
     lineIndex += 1;
@@ -361,6 +445,10 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
       closeCapture();
       active = npc;
       lineIndex = 0;
+      replyQueue = [];
+      replyIndex = 0;
+      showingChoices = false;
+      pendingBye = false;
       dialogueOpen = true;
       dialogue.classList.remove("hidden");
       hint.classList.add("hidden");
@@ -385,6 +473,21 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
       syncPerfVisibility();
     },
     closeMonument,
+    openInspect: (title, line) => {
+      closeDialogue();
+      closeCapture();
+      monumentOpen = true;
+      monumentName.textContent = title;
+      monumentLine.textContent = line;
+      monumentLinks.replaceChildren();
+      const ok = el("button", "btn leaf", "Compris");
+      ok.type = "button";
+      ok.addEventListener("click", () => closeMonument());
+      monumentLinks.append(ok);
+      monumentPanel.classList.remove("hidden");
+      hint.classList.add("hidden");
+      syncPerfVisibility();
+    },
     openCapture: (critter) => {
       closeDialogue();
       closeMonument();

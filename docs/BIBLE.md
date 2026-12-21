@@ -19,7 +19,9 @@ Marcher (WASD / flèches / clic-sol) → s’approcher d’un villageois ou d’
 | **Instancing** | Un draw call pour N copies (`InstancedMesh`). | Arbres multi-cluster, fleurs, buissons, fruits, herbe. |
 | **LOD** | Mesh plus simple au loin. | Distance culling aujourd’hui. |
 | **Distance culling** | Masquer un prop au-delà d’un rayon autour du joueur. | `CULL_DISTANCE` dans `src/scene/constants.ts`. |
-| **Rolling-world curvature** | Les sommets descendent avec le carré de la distance XZ caméra. | `uCurvature` + `uCurvatureEnabled` via `onBeforeCompile`. Touche **C**. |
+| **Rolling-world curvature** | Les sommets descendent avec le carré de la distance XZ caméra. | `uCurvature` + `uCurvatureEnabled` via `onBeforeCompile` + clé programme unique. Touche **C**. |
+| **Toon rim (flat-safe)** | Soft Fresnel edge light. | Injecter après `emissivemap_fragment` avec le `normal` fragment (pas `vNormal` — absent en `FLAT_SHADED`). |
+| **Merge static attrs** | Fusion de géométries hétérogènes. | Normaliser index / `position`+`normal`+`uv` avant `mergeGeometries`. |
 | **Wind sway** | Balancement vertex du feuillage (avec rolling-world). | `uTime` + `uWind` dans `rollingWorld.ts`. |
 | **Sky dome gradient** | Horizon chaud / zénith bleu + nuages stylisés. | `src/scene/sky.ts`. |
 | **Water depth ramp** | 3 tons eau + ripple + écume de rivage. | `src/scene/water.ts` (océan + étang). |
@@ -49,7 +51,10 @@ Marcher (WASD / flèches / clic-sol) → s’approcher d’un villageois ou d’
 | WASD / flèches | Le villageois joueur marche sur l’île. |
 | Clic / tap sur le sol | Marche vers le point. |
 | Approche PNJ | Invite « Parler » ; bulle `!` / salut. |
-| `E` / Espace / clic PNJ | Carte de dialogue crème. |
+| `E` / Espace / clic PNJ | Dialogue crème à choix multiples (Q&A recruteurs / clients). |
+| Caméra proche + zoom | Follow cam intime ; zoom fluide en dialogue / capture. |
+| Courbure forte | `CURVATURE` ~0.0054 sur tous les matériaux rolling-world. |
+| Pêche en mer | Canne `3` près d’une ombre océan / ponton → touches → ferrer. |
 | Approche monument | Invite inspection + lien projet. |
 | `1` / `2` / `3` | Mains libres / filet / canne (outil 3D). |
 | Filet près d’un insecte + `E` | Capture + encart pun + anecdote Nathan. |
@@ -57,15 +62,16 @@ Marcher (WASD / flèches / clic-sol) → s’approcher d’un villageois ou d’
 | `E` mains libres près d’un arbre fruitier | Secouer → fruit au sol. |
 | `E` près d’un banc | S’asseoir / se lever. |
 | `R` / bouton Émotes | Roue Saluer / Joie / Applaudir / Réfléchir. |
-| Encyclopédie | Carnet `X/10` captures + anecdotes. |
-| Quick Portfolio | Tiroir HTML avec le roster public. |
+| Encyclopédie | Carnet `X/N` captures + anecdotes (incl. easter eggs). |
+| Quick Portfolio | Tiroir HTML avec le roster public (EPITA · Theodo · CCAR-F). |
+| Easter inspect | `E` près du drapeau Helldivers (« Douce Liberté ») ou de la Hache Léviathan. |
 | `C` | Active / coupe la courbure d’horizon. |
 
 ## Budgets
 
-- Draw calls ≤ 60 (instancing + merge static ; surveiller `renderer.info`).
-- Desktop 60 FPS, mobile 30+ FPS.
-- HUD lisible à 360px ; badge perf masqué derrière dialogues.
+- Draw calls **cible ≤ 60** via instancing + merge static (`renderer.info`). Phase 2 craft (maisons thématiques, monuments, personnages) peut dépasser tant qu’un passage atlas/matériaux partagés n’est pas passé — surveiller avant polish.
+- Desktop 60 FPS, mobile 30+ FPS (SwiftShader cloud ≠ GPU desktop).
+- HUD lisible à 360px ; badge FPS masqué ≤480px.
 - Fallback non-3D toujours disponible.
 
 ## Interdits

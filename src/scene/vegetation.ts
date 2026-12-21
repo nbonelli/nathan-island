@@ -9,11 +9,12 @@ import {
   Vector3,
 } from "three";
 import { NPCS } from "../data/npcs";
-import { CULL_DISTANCE, ISLAND_RADIUS } from "./constants";
-import { HOME_PADS, POND, SANCTUARY } from "./layout";
+import { BEACH_RADIUS, CULL_DISTANCE, ISLAND_RADIUS } from "./constants";
+import { DOCK, HOME_PADS, POND, SANCTUARY } from "./layout";
 import { createToonStandard } from "./materials";
-import { applyRollingWorld, type RollingUniforms } from "./rollingWorld";
+import type { RollingUniforms } from "./rollingWorld";
 import { mulberry32 } from "./rng";
+import { createBarkTexture } from "./textures";
 
 const dummy = new Object3D();
 
@@ -21,6 +22,7 @@ function occupy(x: number, z: number): boolean {
   if (Math.hypot(x, z) < 5.2) return true;
   if (Math.hypot(x - POND.x, z - POND.z) < POND.radius + 1.6) return true;
   if (Math.hypot(x - SANCTUARY.x, z - SANCTUARY.z) < 4.5) return true;
+  if (Math.hypot(x - DOCK.x, z - DOCK.z) < 3.2) return true;
   for (const pad of Object.values(HOME_PADS)) {
     if (Math.hypot(pad.x - x, pad.z - z) < 2.8) return true;
   }
@@ -62,20 +64,15 @@ function softLeafMaterial(
   const painted = createToonStandard(color, uniforms, {
     flatShading: false,
     roughness: 0.78,
-  });
-  // Re-apply with wind after createToonStandard's rolling pass.
-  applyRollingWorld(painted.material, uniforms, {
     wind: true,
-    cacheKey: `leaf-wind-${color}`,
-  });
-  applyRollingWorld(painted.depth, uniforms, {
-    wind: true,
-    cacheKey: `leaf-wind-depth-${color}`,
+    cacheKey: `leaf-${color}`,
   });
 
-  const prev = painted.material.onBeforeCompile;
+  const prev = painted.material.onBeforeCompile.bind(painted.material);
+  const prevKey = painted.material.customProgramCacheKey?.bind(painted.material);
   painted.material.onBeforeCompile = (shader, renderer) => {
-    prev?.(shader, renderer);
+    prev(shader, renderer);
+    if (shader.fragmentShader.includes("uLeafCool")) return;
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
@@ -95,7 +92,8 @@ diffuseColor.rgb = mix(uLeafCool, diffuseColor.rgb, 0.45 + top * 0.55);
 `,
       );
   };
-  painted.material.customProgramCacheKey = () => `leaf-paint-${color}`;
+  painted.material.customProgramCacheKey = () =>
+    `${prevKey?.() ?? ""}|leaf-paint-${color}`;
   painted.material.needsUpdate = true;
   return painted;
 }
@@ -112,6 +110,9 @@ export type VegetationHandles = {
   group: Group;
   cullables: InstancedMesh[];
   fruitTrees: Array<{ x: number; z: number; fruit: "orange" | "apple" | "peach" }>;
+  /** Trunk centers for solid collisions. */
+  treeColliders: Array<{ x: number; z: number }>;
+  rockColliders: Array<{ x: number; z: number; r: number }>;
 };
 
 export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
@@ -120,20 +121,30 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   const rand = mulberry32(0x51a7c0de);
 
   const trunkMat = createToonStandard("#8a5a32", uniforms);
+  trunkMat.material.map = createBarkTexture("#8a5a32");
+  trunkMat.material.needsUpdate = true;
   const forkMat = createToonStandard("#7a4e2c", uniforms);
+  const palmTrunkMat = createToonStandard("#a87848", uniforms);
+  palmTrunkMat.material.map = createBarkTexture("#a87848");
+  palmTrunkMat.material.needsUpdate = true;
+  const palmLeaf = softLeafMaterial("#4f9a3c", uniforms, "#2d6232");
+  const rockMat = createToonStandard("#9a9080", uniforms, { roughness: 0.94 });
   const leafWarm = softLeafMaterial("#57a83e", uniforms, "#2f6e3a");
   const leafBright = softLeafMaterial("#6fbf45", uniforms, "#3a7a3c");
   const firLeaf = softLeafMaterial("#2f6e3a", uniforms, "#1f4a2c");
-  const flowerA = createToonStandard("#f2c14e", uniforms);
-  applyRollingWorld(flowerA.material, uniforms, { wind: true, cacheKey: "flower-a" });
-  applyRollingWorld(flowerA.depth, uniforms, { wind: true, cacheKey: "flower-a-d" });
-  const flowerB = createToonStandard("#f08aa0", uniforms);
-  applyRollingWorld(flowerB.material, uniforms, { wind: true, cacheKey: "flower-b" });
-  applyRollingWorld(flowerB.depth, uniforms, { wind: true, cacheKey: "flower-b-d" });
+  const flowerA = createToonStandard("#f2c14e", uniforms, {
+    wind: true,
+    cacheKey: "flower-a",
+  });
+  const flowerB = createToonStandard("#f08aa0", uniforms, {
+    wind: true,
+    cacheKey: "flower-b",
+  });
   const bush = softLeafMaterial("#4f9a3c", uniforms, "#2d6232");
-  const grass = createToonStandard("#6aaa3a", uniforms);
-  applyRollingWorld(grass.material, uniforms, { wind: true, cacheKey: "grass-w" });
-  applyRollingWorld(grass.depth, uniforms, { wind: true, cacheKey: "grass-w-d" });
+  const grass = createToonStandard("#6aaa3a", uniforms, {
+    wind: true,
+    cacheKey: "grass-w",
+  });
   const orange = createToonStandard("#f08a2c", uniforms, { flatShading: false });
   const apple = createToonStandard("#d94a4a", uniforms, { flatShading: false });
   const peach = createToonStandard("#f2a6b8", uniforms, { flatShading: false });
@@ -143,17 +154,20 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
     z: number;
     s: number;
     ry: number;
-    kind: "broad" | "fir";
+    kind: "broad" | "fir" | "palm";
     fruit?: "orange" | "apple" | "peach";
   };
 
   const trees: TreeSpec[] = [];
+  const treeColliders: Array<{ x: number; z: number }> = [];
   for (let i = 0; i < 38; i += 1) {
     const a = rand() * Math.PI * 2;
     const r = 7 + rand() * (ISLAND_RADIUS - 9.5);
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
     if (occupy(x, z)) continue;
+    if (Math.hypot(x - -11.5, z - -17.2) < 5.8) continue;
+    if (Math.hypot(x - 12.5, z - -3.5) < 4.6) continue;
     const kind: "broad" | "fir" = rand() > 0.78 ? "fir" : "broad";
     const tree: TreeSpec = {
       x,
@@ -167,12 +181,33 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
       tree.fruit = fruits[Math.floor(rand() * fruits.length)] ?? "orange";
     }
     trees.push(tree);
+    treeColliders.push({ x, z });
+  }
+
+  // Curved beach palms / cocotiers along the sand ring.
+  for (let i = 0; i < 10; i += 1) {
+    const a = (i / 10) * Math.PI * 2 + 0.2;
+    const r = ISLAND_RADIUS - 0.8 + rand() * 1.4;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (Math.hypot(x - DOCK.x, z - DOCK.z) < 4) continue;
+    if (r > BEACH_RADIUS - 0.5) continue;
+    trees.push({
+      x,
+      z,
+      s: 0.95 + rand() * 0.35,
+      ry: a + Math.PI,
+      kind: "palm",
+    });
+    treeColliders.push({ x, z });
   }
 
   const trunkSpots: Spot[] = [];
   const forkSpots: Spot[] = [];
   const crownSpots: Spot[] = [];
   const firSpots: Spot[] = [];
+  const palmTrunkSpots: Spot[] = [];
+  const palmLeafSpots: Spot[] = [];
   const fruitSpots: Array<Spot & { kind: "orange" | "apple" | "peach" }> = [];
   const fruitTrees: VegetationHandles["fruitTrees"] = [];
 
@@ -182,9 +217,33 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
     { x: -0.5, y: 1.5, z: -0.15, s: 0.7 },
     { x: 0.15, y: 1.55, z: -0.55, s: 0.68 },
     { x: -0.1, y: 2.05, z: 0.15, s: 0.62 },
+    { x: 0.35, y: 1.85, z: 0.4, s: 0.55 },
   ];
 
   for (const tree of trees) {
+    if (tree.kind === "palm") {
+      // Curved trunk lean toward the sea.
+      palmTrunkSpots.push({
+        x: tree.x,
+        y: 1.1 * tree.s,
+        z: tree.z,
+        s: tree.s,
+        ry: tree.ry,
+      });
+      for (let L = 0; L < 6; L += 1) {
+        const ang = tree.ry + (L / 6) * Math.PI * 2;
+        palmLeafSpots.push({
+          x: tree.x + Math.cos(ang) * 0.35 * tree.s,
+          y: 2.15 * tree.s,
+          z: tree.z + Math.sin(ang) * 0.35 * tree.s,
+          s: tree.s * (0.85 + (L % 2) * 0.15),
+          ry: ang,
+        });
+      }
+      continue;
+    }
+
+    // Flared root trunk.
     trunkSpots.push({
       x: tree.x,
       y: 0.7 * tree.s,
@@ -201,12 +260,12 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
     });
 
     if (tree.kind === "fir") {
-      for (let t = 0; t < 3; t += 1) {
+      for (let t = 0; t < 4; t += 1) {
         firSpots.push({
           x: tree.x,
-          y: (1.1 + t * 0.55) * tree.s,
+          y: (1.05 + t * 0.5) * tree.s,
           z: tree.z,
-          s: (1.15 - t * 0.22) * tree.s,
+          s: (1.2 - t * 0.2) * tree.s,
           ry: tree.ry,
         });
       }
@@ -239,7 +298,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   }
 
   const trunks = new InstancedMesh(
-    new CylinderGeometry(0.12, 0.22, 1.35, 7),
+    new CylinderGeometry(0.11, 0.28, 1.35, 8),
     trunkMat.material,
     Math.max(trunkSpots.length, 1),
   );
@@ -318,7 +377,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   );
 
   const flowerSpots: Spot[] = [];
-  for (let i = 0; i < 80; i += 1) {
+  for (let i = 0; i < 48; i += 1) {
     const a = rand() * Math.PI * 2;
     const r = 5.6 + rand() * 14;
     const x = Math.cos(a) * r;
@@ -369,7 +428,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   fillInstances(bushes, bushSpots);
 
   const grassSpots: Spot[] = [];
-  for (let i = 0; i < 90; i += 1) {
+  for (let i = 0; i < 50; i += 1) {
     const a = rand() * Math.PI * 2;
     const r = 5.2 + rand() * 15.5;
     const x = Math.cos(a) * r;
@@ -386,12 +445,55 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   grassMesh.userData.castShadow = false;
   fillInstances(grassMesh, grassSpots);
 
+  const palmTrunks = new InstancedMesh(
+    new CylinderGeometry(0.09, 0.16, 2.2, 7),
+    palmTrunkMat.material,
+    Math.max(palmTrunkSpots.length, 1),
+  );
+  palmTrunks.customDepthMaterial = palmTrunkMat.depth;
+  fillInstances(palmTrunks, palmTrunkSpots);
+
+  const palmLeaves = new InstancedMesh(
+    new ConeGeometry(0.55, 1.1, 5),
+    palmLeaf.material,
+    Math.max(palmLeafSpots.length, 1),
+  );
+  palmLeaves.customDepthMaterial = palmLeaf.depth;
+  // Tip leaves outward: rotate cones roughly horizontal via instance ry only.
+  fillInstances(
+    palmLeaves,
+    palmLeafSpots.map((s) => ({ ...s, y: s.y - 0.15 })),
+  );
+
+  const rockColliders: Array<{ x: number; z: number; r: number }> = [];
+  const rockSpots: Spot[] = [];
+  for (let i = 0; i < 16; i += 1) {
+    const a = rand() * Math.PI * 2;
+    const r = ISLAND_RADIUS - 1.2 + rand() * 2.2;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (Math.hypot(x - DOCK.x, z - DOCK.z) < 3.5) continue;
+    const s = 0.55 + rand() * 0.55;
+    rockSpots.push({ x, y: 0.22 * s, z, s, ry: rand() * 6 });
+    rockColliders.push({ x, z, r: 0.45 * s });
+  }
+  const rocks = new InstancedMesh(
+    new SphereGeometry(0.45, 7, 6),
+    rockMat.material,
+    Math.max(rockSpots.length, 1),
+  );
+  rocks.customDepthMaterial = rockMat.depth;
+  fillInstances(rocks, rockSpots);
+
   const cullables = [
     trunks,
     forks,
     crowns,
     crownsHi,
     firs,
+    palmTrunks,
+    palmLeaves,
+    rocks,
     orangeMesh,
     appleMesh,
     peachMesh,
@@ -401,7 +503,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
     grassMesh,
   ];
   group.add(...cullables);
-  return { group, cullables, fruitTrees };
+  return { group, cullables, fruitTrees, treeColliders, rockColliders };
 }
 
 const hidden = new Matrix4().makeScale(0, 0, 0);

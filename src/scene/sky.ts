@@ -14,16 +14,23 @@ export type SkyHandles = {
   };
 };
 
+/** Luminous ACNH daylight dome — vibrant azure zenith and soft cumulus clouds. */
 export function createSkyDome(): SkyHandles {
   const uniforms = {
     uTime: { value: 0 },
-    uZenith: { value: new Color("#7eb7e8") },
-    uHorizon: { value: new Color("#f3d7a8") },
-    uWarmBand: { value: new Color("#ffd9a0") },
+    uZenith: { value: new Color("#2e92f2") },
+    uHorizon: { value: new Color("#a8e2ff") },
+    uSunHalo: { value: new Color("#fff2cc") },
   };
 
   const material = new ShaderMaterial({
-    uniforms,
+    uniforms: {
+      uTime: uniforms.uTime,
+      uZenith: uniforms.uZenith,
+      uHorizon: uniforms.uHorizon,
+      uSunHalo: uniforms.uSunHalo,
+      uSunDir: { value: { x: 0.55, y: 0.72, z: 0.38 } },
+    },
     side: BackSide,
     depthWrite: false,
     fog: false,
@@ -39,7 +46,8 @@ void main() {
 uniform float uTime;
 uniform vec3 uZenith;
 uniform vec3 uHorizon;
-uniform vec3 uWarmBand;
+uniform vec3 uSunHalo;
+uniform vec3 uSunDir;
 varying vec3 vWorldDir;
 
 float hash(vec2 p) {
@@ -57,24 +65,41 @@ float noise(vec2 p) {
   return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
 }
 
-void main() {
-  float h = clamp(vWorldDir.y * 0.5 + 0.5, 0.0, 1.0);
-  vec3 col = mix(uHorizon, uZenith, smoothstep(0.15, 0.92, h));
-  col = mix(col, uWarmBand, (1.0 - smoothstep(0.0, 0.35, h)) * 0.55);
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * noise(p);
+    p *= 2.05;
+    a *= 0.5;
+  }
+  return v;
+}
 
-  // Soft drifting cloud puffs (stylized, not photo).
-  vec2 uv = normalize(vWorldDir.xz) * (1.2 / max(0.12, vWorldDir.y + 0.35));
-  uv.x += uTime * 0.012;
-  float clouds = smoothstep(0.55, 0.78, noise(uv * 2.4) * 0.65 + noise(uv * 5.1 + 3.1) * 0.35);
-  clouds *= smoothstep(0.08, 0.45, h) * (1.0 - smoothstep(0.7, 0.95, h));
-  col = mix(col, vec3(1.0, 0.97, 0.92), clouds * 0.55);
+void main() {
+  vec3 dir = normalize(vWorldDir);
+  float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
+
+  vec3 col = mix(uHorizon, uZenith, smoothstep(0.10, 0.85, h));
+
+  vec3 sunDir = normalize(uSunDir);
+  float sun = pow(max(0.0, dot(dir, sunDir)), 20.0);
+  float glow = pow(max(0.0, dot(dir, sunDir)), 4.0);
+  col += uSunHalo * (sun * 0.75 + glow * 0.14);
+
+  float lon = atan(dir.z, dir.x);
+  float lat = asin(clamp(dir.y, -1.0, 1.0));
+  vec2 uv = vec2(lon * 1.1 + uTime * 0.012, lat * 2.2 + uTime * 0.003);
+  float clouds = smoothstep(0.50, 0.80, fbm(uv * 1.8) * 0.65 + fbm(uv * 3.6 + 2.7) * 0.35);
+  clouds *= smoothstep(0.14, 0.40, h) * (1.0 - smoothstep(0.74, 0.96, h));
+  col = mix(col, vec3(1.0, 0.995, 0.985), clouds * 0.55);
 
   gl_FragColor = vec4(col, 1.0);
 }
 `,
   });
 
-  const mesh = new Mesh(new SphereGeometry(118, 32, 20), material);
+  const mesh = new Mesh(new SphereGeometry(140, 48, 28), material);
   mesh.frustumCulled = false;
   mesh.castShadow = false;
   mesh.receiveShadow = false;

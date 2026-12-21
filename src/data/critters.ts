@@ -6,11 +6,13 @@ export type CritterId =
   | "dragonfly"
   | "ladybug"
   | "firefly"
-  | "koi"
+  | "cricket"
+  | "dorade"
   | "bass"
   | "clownfish"
   | "salmon"
-  | "manta";
+  | "manta"
+  | "windfish";
 
 export type CritterDef = {
   id: CritterId;
@@ -68,13 +70,31 @@ export const CRITTERS: CritterDef[] = [
     color: "#f2e28a",
   },
   {
-    id: "koi",
+    id: "cricket",
+    kind: "bug",
+    name: "Sauterelle enduro",
+    pun: "Elle restaure le stamina comme un repas pimenté — Restless Cricket vibes, zéro spoil Hyrule.",
+    anecdote:
+      "Nathan a trop couru BotW : même ses sprints agile ont une barre d’endurance mentale.",
+    color: "#5cd63b",
+  },
+  {
+    id: "dorade",
     kind: "fish",
-    name: "Carpe Koï",
-    pun: "Koï-llabore volontiers avec le courant, jamais avec un rebase forcé.",
+    name: "Dorade Royale",
+    pun: "Dorade qui dorade : elle scale le courant comme un epic bien découpé.",
     anecdote:
       "Traque les millisecondes de rendu : draw calls, layout shifts et scores PageSpeed en conditions réelles.",
-    color: "#f08aa0",
+    color: "#e8c86a",
+  },
+  {
+    id: "windfish",
+    kind: "fish",
+    name: "Poisson-Rêve",
+    pun: "Le Wind Fish de Koholint ? Non — un rêve qui compile. Réveille l’île, merge la PR.",
+    anecdote:
+      "Easter egg Link’s Awakening : ailes déployées, bandeau rayé, et une île entière qui tient dans un cartridge.",
+    color: "#6b8fd4",
   },
   {
     id: "bass",
@@ -113,6 +133,8 @@ export const CRITTERS: CritterDef[] = [
     color: "#4a6a8a",
   },
 ];
+
+export const CRITTER_TOTAL = CRITTERS.length;
 
 export function getCritter(id: CritterId): CritterDef {
   const found = CRITTERS.find((c) => c.id === id);

@@ -8,6 +8,7 @@ import {
   Fog,
   Group,
   HemisphereLight,
+  Mesh,
   PCFSoftShadowMap,
   PerspectiveCamera,
   Raycaster,
@@ -28,19 +29,26 @@ import {
 } from "./game/npcBehaviors";
 import { createNpcActor, createVillager } from "./scene/characters";
 import {
+  buildVillageColliders,
+  clampWalkable,
+  resolveColliders,
+} from "./scene/collisions";
+import {
+  CAM_CATCH_ZOOM,
+  CAM_DIALOGUE_ZOOM,
   CAM_OFFSET,
   CURVATURE,
   NPC_RADIUS,
   PLAYER_SPEED,
   SHADOW_EXTENT,
   TALK_RADIUS,
-  WALK_RADIUS,
 } from "./scene/constants";
 import {
   createContactShadows,
   updateContactShadows,
 } from "./scene/contactShadows";
 import {
+  animateHeldCritter,
   createCritterWorld,
   nearestBug,
   nearestFishShadow,
@@ -49,14 +57,27 @@ import {
 } from "./scene/critters";
 import { createVillageHouses, updateHouseSmoke } from "./scene/houses";
 import { createIsland } from "./scene/island";
-import { HOME_PADS, SANCTUARY } from "./scene/layout";
+import { createAmbiance } from "./scene/ambiance";
+import { DOCK, HOME_PADS, SANCTUARY } from "./scene/layout";
 import { createSanctuary, updateMonuments } from "./scene/monuments";
 import { createBenches, createFallenFruit } from "./scene/props";
 import {
   createRollingUniforms,
   setRollingWorldEnabled,
 } from "./scene/rollingWorld";
-import { createNetTool, createRodTool } from "./scene/tools";
+import {
+  createCatchStars,
+  createFishingLine,
+  createNetTool,
+  createRodTool,
+  createSplashRing,
+  createWorldBobber,
+  updateFishingLine,
+} from "./scene/tools";
+import {
+  createEasterEggs,
+  nearestEasterInspect,
+} from "./scene/easterEggs";
 import { createVegetation, updateDistanceCulling } from "./scene/vegetation";
 import { mountOverlay } from "./ui/overlay";
 
@@ -73,22 +94,23 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = SRGBColorSpace;
 renderer.toneMapping = ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 0.94;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFSoftShadowMap;
 
 const scene = new Scene();
-scene.background = new Color("#8ec8ea");
-scene.fog = new Fog("#f0d2a4", 48, 105);
+scene.background = new Color("#3a98f2");
+scene.fog = new Fog("#b8e6ff", 65, 138);
 
-const camera = new PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 180);
+const camera = new PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 180);
 camera.position.set(CAM_OFFSET.x, CAM_OFFSET.y, CAM_OFFSET.z);
+let camZoom = 1;
 
-const hemi = new HemisphereLight("#ffe2b0", "#6f9a4a", 1.12);
-const sun = new DirectionalLight("#fff0c8", 1.62);
+const hemi = new HemisphereLight("#d8f0ff", "#5c9e3c", 0.72);
+const sun = new DirectionalLight("#fff3d6", 1.18);
 sun.position.set(18, 26, 12);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(512, 512);
 sun.shadow.camera.near = 2;
 sun.shadow.camera.far = 70;
 sun.shadow.camera.left = -SHADOW_EXTENT;
@@ -97,7 +119,7 @@ sun.shadow.camera.top = SHADOW_EXTENT;
 sun.shadow.camera.bottom = -SHADOW_EXTENT;
 sun.shadow.bias = -0.0008;
 sun.shadow.normalBias = 0.03;
-scene.add(hemi, sun, sun.target, new AmbientLight("#fff1d6", 0.22));
+scene.add(hemi, sun, sun.target, new AmbientLight("#fff6e4", 0.14));
 
 const rolling = createRollingUniforms();
 rolling.uCurvature.value = CURVATURE;
@@ -108,10 +130,34 @@ const houses = createVillageHouses(NPCS, rolling);
 const sanctuary = createSanctuary(rolling);
 const critters = createCritterWorld(rolling);
 const benches = createBenches(rolling);
-scene.add(island.group, vegetation.group, houses, sanctuary.group, critters.group);
+const collisionWorld = buildVillageColliders(
+  vegetation.treeColliders,
+  vegetation.rockColliders,
+);
+const ambiance = createAmbiance(rolling);
+const easterEggs = createEasterEggs(rolling);
+scene.add(
+  island.group,
+  vegetation.group,
+  houses,
+  sanctuary.group,
+  critters.group,
+  ambiance.group,
+  easterEggs.group,
+);
 for (const bench of benches) scene.add(bench.group);
 
-const player = createVillager({ shirt: "#d9844a", accent: "#5a3b28" }, rolling);
+const player = createVillager(
+  {
+    shirt: "#d9844a",
+    accent: "#5a3b28",
+    hair: "#5a3b28",
+    shoe: "#3a2a22",
+    iris: "#3a4a6a",
+    styleId: "player",
+  },
+  rolling,
+);
 player.group.position.set(0, 0, 8);
 // Optional spawn: ?at=sanctuary | ?at=pond | ?at=x,z
 const spawnAt = new URLSearchParams(window.location.search).get("at");
@@ -119,6 +165,8 @@ if (spawnAt === "sanctuary") {
   player.group.position.set(SANCTUARY.x, 0, SANCTUARY.z + 3.2);
 } else if (spawnAt === "pond") {
   player.group.position.set(-11.5, 0, 11.5);
+} else if (spawnAt === "dock") {
+  player.group.position.set(DOCK.x, 0, DOCK.z - 1.2);
 } else if (spawnAt) {
   const parts = spawnAt.split(",");
   const sx = Number(parts[0]);
@@ -135,6 +183,13 @@ let sitting = false;
 const netTool = createNetTool(rolling);
 const rodTool = createRodTool(rolling);
 player.toolSlot.add(netTool, rodTool);
+const worldBobber = createWorldBobber(rolling);
+const fishingLine = createFishingLine();
+const splashRing = createSplashRing(rolling);
+const catchStars = createCatchStars(rolling);
+scene.add(worldBobber, fishingLine, splashRing, catchStars);
+const tipWorld = new Vector3();
+const bobberWorld = new Vector3();
 
 const npcActors = NPCS.map((npc) => {
   const actor = createNpcActor(npc, rolling);
@@ -157,6 +212,8 @@ const contactShadows = createContactShadows(1 + npcActors.length, rolling);
 scene.add(contactShadows);
 
 let playerBlinkT = 2.5;
+/** When true, tick freezes follow-cam + NPC patrol for evidence stills. */
+let evidenceCamLock = false;
 
 const overlay = mountOverlay(app);
 const input = createInput(canvas);
@@ -173,10 +230,19 @@ type FishSession = {
   nextTap: number;
   waitingHook: boolean;
   hookWindow: number;
+  bobberX: number;
+  bobberZ: number;
+};
+type CatchShowcase = {
+  actor: CritterActor;
+  t: number;
+  faceYaw: number;
 };
 let fishSession: FishSession | null = null;
+let catchShowcase: CatchShowcase | null = null;
 let swingT = 0;
 let celebrateT = 0;
+let splashT = 0;
 
 const syncTools = (slot: 0 | 1 | 2) => {
   netTool.visible = slot === 1;
@@ -238,13 +304,6 @@ function nearestFruitTree(): { x: number; z: number; fruit: string } | null {
   return best;
 }
 
-function clampToIsland(x: number, z: number): { x: number; z: number } {
-  const r = Math.hypot(x, z);
-  if (r <= WALK_RADIUS) return { x, z };
-  const s = WALK_RADIUS / r;
-  return { x: x * s, z: z * s };
-}
-
 function blockedByNpc(x: number, z: number): boolean {
   return npcRuntimes.some(
     (runtime) =>
@@ -256,28 +315,88 @@ function blockedByNpc(x: number, z: number): boolean {
 }
 
 function tryMove(nx: number, nz: number): void {
-  const clamped = clampToIsland(nx, nz);
-  if (blockedByNpc(clamped.x, clamped.z)) return;
-  player.group.position.x = clamped.x;
-  player.group.position.z = clamped.z;
+  const walkable = clampWalkable(nx, nz);
+  const slid = resolveColliders(walkable.x, walkable.z, collisionWorld);
+  if (blockedByNpc(slid.x, slid.z)) {
+    // Try axis-separated slides for smoother NPC avoidance.
+    const onlyX = resolveColliders(
+      clampWalkable(nx, player.group.position.z).x,
+      player.group.position.z,
+      collisionWorld,
+    );
+    if (!blockedByNpc(onlyX.x, onlyX.z)) {
+      player.group.position.x = onlyX.x;
+      return;
+    }
+    const onlyZ = resolveColliders(
+      player.group.position.x,
+      clampWalkable(player.group.position.x, nz).z,
+      collisionWorld,
+    );
+    if (!blockedByNpc(onlyZ.x, onlyZ.z)) {
+      player.group.position.z = onlyZ.z;
+    }
+    return;
+  }
+  player.group.position.x = slid.x;
+  player.group.position.z = slid.z;
 }
 
-function catchCritter(actor: CritterActor): void {
+function clearFishingVisuals(): void {
+  worldBobber.visible = false;
+  fishingLine.visible = false;
+  splashRing.visible = false;
+}
+
+function startCatchShowcase(actor: CritterActor): void {
   actor.caught = true;
-  actor.group.visible = false;
   if (actor.shadow) actor.shadow.visible = false;
-  overlay.openCapture(actor.def);
-  overlay.markCaught(actor.def.id);
-  celebrateT = 2.2;
+  actor.group.userData.showcase = true;
+  actor.group.visible = true;
+  actor.group.scale.setScalar(actor.def.kind === "fish" ? 1.45 : 1.7);
+  // Face -Z so the follow-cam can swing to the character's front (ACNH pose).
+  const faceYaw = Math.PI;
+  player.group.rotation.y = faceYaw;
+  catchShowcase = { actor, t: 5.0, faceYaw };
+  catchStars.visible = true;
+  celebrateT = 5.0;
   player.setWave(1);
-  window.setTimeout(() => player.setWave(0), 900);
+  player.setFace("smile");
+  // Card opens late so the 3D critter stays readable above it in shots.
+  window.setTimeout(() => {
+    if (catchShowcase?.actor === actor) {
+      overlay.openCapture(actor.def);
+      overlay.markCaught(actor.def.id);
+    }
+  }, 600);
   for (const runtime of npcRuntimes) {
     const dist = Math.hypot(
       player.group.position.x - runtime.actor.group.position.x,
       player.group.position.z - runtime.actor.group.position.z,
     );
-    if (dist < 6) showEmote(runtime, "clap", emoteLayer, 1.8);
+    if (dist < 7) showEmote(runtime, "clap", emoteLayer, 2.0);
   }
+}
+
+function finishCatchShowcase(): void {
+  if (!catchShowcase) return;
+  const { actor } = catchShowcase;
+  actor.group.userData.showcase = false;
+  actor.group.visible = false;
+  actor.group.scale.setScalar(1);
+  catchStars.visible = false;
+  player.setWave(0);
+  if (!overlay.isCaptureOpen()) {
+    overlay.openCapture(actor.def);
+    overlay.markCaught(actor.def.id);
+  }
+  catchShowcase = null;
+}
+
+function catchCritter(actor: CritterActor): void {
+  clearFishingVisuals();
+  fishSession = null;
+  startCatchShowcase(actor);
 }
 
 function onResize(): void {
@@ -320,7 +439,11 @@ function tick(): void {
     window.setTimeout(() => player.setWave(0), 700);
   }
 
-  updateCritters(critters.actors, clock.elapsedTime);
+  updateCritters(critters.actors, clock.elapsedTime, {
+    bobber: fishSession
+      ? bobberWorld.set(fishSession.bobberX, -0.35, fishSession.bobberZ)
+      : null,
+  });
 
   const nearbyMonument = updateMonuments(
     sanctuary.actors,
@@ -331,6 +454,11 @@ function tick(): void {
   const nearby = nearestNpc();
   const nearbyBench = nearestBench();
   const nearbyTree = nearestFruitTree();
+  const nearbyEaster = nearestEasterInspect(
+    easterEggs.inspectables,
+    player.group.position.x,
+    player.group.position.z,
+  );
   const tool = overlay.getTool();
   const bug = nearestBug(
     critters.actors,
@@ -350,6 +478,8 @@ function tick(): void {
       overlay.setPrompt(`Parler à ${nearby.name}  ·  E`);
     } else if (nearbyMonument) {
       overlay.setPrompt(`Inspecter ${nearbyMonument.title}  ·  E`);
+    } else if (nearbyEaster) {
+      overlay.setPrompt(`Inspecter ${nearbyEaster.title}  ·  E`);
     } else if (tool === 1 && bug) {
       overlay.setPrompt(`Attraper ${bug.def.name}  ·  E`);
     } else if (tool === 2 && fish && !fishSession) {
@@ -405,6 +535,9 @@ function tick(): void {
   if (input.consumeInteract()) {
     if (overlay.isCaptureOpen()) {
       overlay.closeCapture();
+    } else if (catchShowcase) {
+      // Wait for showcase to finish — E skips to card.
+      finishCatchShowcase();
     } else if (overlay.isMonumentOpen()) {
       overlay.closeMonument();
     } else if (overlay.isDialogueOpen()) {
@@ -413,6 +546,8 @@ function tick(): void {
       overlay.openDialogue(nearby);
     } else if (nearbyMonument) {
       overlay.openMonument(nearbyMonument);
+    } else if (nearbyEaster) {
+      overlay.openInspect(nearbyEaster.title, nearbyEaster.line);
     } else if (sitting) {
       sitting = false;
       player.group.position.y = 0;
@@ -420,17 +555,29 @@ function tick(): void {
       swingT = 0.35;
       catchCritter(bug);
     } else if (tool === 2 && fishSession?.waitingHook) {
+      splashT = 0.55;
+      splashRing.visible = true;
+      splashRing.position.set(fishSession.bobberX, -0.35, fishSession.bobberZ);
       catchCritter(fishSession.actor);
-      fishSession = null;
     } else if (tool === 2 && fish && !fishSession) {
+      const shadow = fish.shadow!;
+      const bx = shadow.position.x;
+      const bz = shadow.position.z;
       fishSession = {
         actor: fish,
         taps: 0,
-        nextTap: clock.elapsedTime + 0.6,
+        nextTap: clock.elapsedTime + 0.55,
         waitingHook: false,
         hookWindow: 0,
+        bobberX: bx,
+        bobberZ: bz,
       };
+      worldBobber.visible = true;
+      worldBobber.position.set(bx, -0.32, bz);
       faceFish(fish);
+      splashT = 0.35;
+      splashRing.visible = true;
+      splashRing.position.set(bx, -0.35, bz);
     } else if (tool === 0 && nearbyTree) {
       const color =
         nearbyTree.fruit === "apple"
@@ -457,12 +604,24 @@ function tick(): void {
   }
 
   if (fishSession && !fishSession.waitingHook) {
+    // Bobber breathes on the water.
+    worldBobber.position.set(
+      fishSession.bobberX,
+      -0.32 + Math.sin(clock.elapsedTime * 6) * 0.03,
+      fishSession.bobberZ,
+    );
     if (clock.elapsedTime >= fishSession.nextTap) {
       fishSession.taps += 1;
-      fishSession.actor.group.rotation.y += 0.8;
+      splashT = 0.28;
+      splashRing.visible = true;
+      splashRing.position.set(fishSession.bobberX, -0.35, fishSession.bobberZ);
+      if (fishSession.actor.shadow) {
+        fishSession.actor.shadow.rotation.y += 0.9;
+      }
       if (fishSession.taps >= 1 + Math.floor(Math.random() * 3)) {
         fishSession.waitingHook = true;
-        fishSession.hookWindow = 1.6;
+        fishSession.hookWindow = 1.7;
+        splashT = 0.5;
         for (const runtime of npcRuntimes) {
           const dist = Math.hypot(
             player.group.position.x - runtime.actor.group.position.x,
@@ -471,15 +630,88 @@ function tick(): void {
           if (dist < 8) showEmote(runtime, "surprise", emoteLayer, 1.2);
         }
       } else {
-        fishSession.nextTap = clock.elapsedTime + 0.55 + Math.random() * 0.4;
+        fishSession.nextTap = clock.elapsedTime + 0.5 + Math.random() * 0.45;
       }
     }
   }
   if (fishSession?.waitingHook) {
+    worldBobber.position.y = -0.28 + Math.sin(clock.elapsedTime * 14) * 0.06;
     fishSession.hookWindow -= dt;
     if (fishSession.hookWindow <= 0) {
+      clearFishingVisuals();
       fishSession = null;
     }
+  }
+
+  // Fishing line tip → bobber.
+  if (fishSession && rodTool.visible) {
+    const tip = rodTool.userData.tip as Mesh | undefined;
+    if (tip) {
+      tip.getWorldPosition(tipWorld);
+      bobberWorld.set(
+        fishSession.bobberX,
+        worldBobber.position.y,
+        fishSession.bobberZ,
+      );
+      updateFishingLine(
+        fishingLine,
+        tipWorld,
+        bobberWorld,
+        fishSession.waitingHook ? 0.15 : 0.4,
+      );
+    }
+  } else if (!fishSession) {
+    fishingLine.visible = false;
+  }
+
+  if (splashT > 0) {
+    splashT -= dt;
+    const s = 0.6 + (0.55 - Math.min(splashT, 0.55)) * 2.2;
+    splashRing.scale.setScalar(s);
+    const mat = splashRing.material;
+    if (!Array.isArray(mat) && "opacity" in mat) {
+      mat.opacity = Math.max(0, splashT * 1.4);
+    }
+    if (splashT <= 0) splashRing.visible = false;
+  }
+
+  if (catchShowcase) {
+    catchShowcase.t -= dt;
+    player.group.rotation.y = catchShowcase.faceYaw;
+    hasWalkTarget = false;
+    const held = catchShowcase.actor.group;
+    // Hold clearly ABOVE the head, toward the camera — no clipping with the face.
+    // Keep the critter in front of the face, large and centered in the upper half.
+    held.position.set(
+      player.group.position.x + Math.sin(catchShowcase.faceYaw) * 0.42,
+      2.18 + Math.sin(clock.elapsedTime * 5) * 0.035,
+      player.group.position.z + Math.cos(catchShowcase.faceYaw) * 0.42,
+    );
+    // Face Wind Fish head (+X) 3/4 toward the camera so eyes, striped headband & wings shine!
+    held.rotation.set(
+      0.10,
+      catchShowcase.faceYaw - Math.PI * 0.34 + Math.sin(clock.elapsedTime * 1.2) * 0.14,
+      0.06,
+    );
+    const kind = catchShowcase.actor.def.id;
+    const fishScale = kind === "windfish" ? 1.28 : kind === "manta" ? 1.45 : 1.6;
+    held.scale.setScalar(
+      catchShowcase.actor.def.kind === "fish" ? fishScale : 1.9,
+    );
+    animateHeldCritter(catchShowcase.actor, clock.elapsedTime);
+    player.rightArm.rotation.x = -2.15;
+    player.leftArm.rotation.x = -0.45;
+    catchStars.position.copy(held.position);
+    catchStars.children.forEach((star, i) => {
+      const ang = (star.userData.angle as number) + clock.elapsedTime * 2;
+      const rad = 0.35 + (i % 3) * 0.12;
+      star.position.set(
+        Math.cos(ang) * rad,
+        Math.sin(clock.elapsedTime * 4 + i) * 0.2,
+        Math.sin(ang) * rad,
+      );
+    });
+    if (catchShowcase.t <= 0) finishCatchShowcase();
   }
 
   if (swingT > 0) {
@@ -488,7 +720,7 @@ function tick(): void {
   }
 
   let moving = false;
-  if (!overlay.isDialogueOpen() && !sitting) {
+  if (!overlay.isDialogueOpen() && !sitting && !catchShowcase) {
     if (axes.x !== 0 || axes.z !== 0) {
       hasWalkTarget = false;
       const len = Math.hypot(axes.x, axes.z) || 1;
@@ -524,6 +756,9 @@ function tick(): void {
     playerLift = Math.abs(Math.sin(playerWalkPhase)) * 0.14;
     player.group.position.y = playerLift;
     player.setWalk(playerWalkPhase, true);
+    if (Math.sin(playerWalkPhase) > 0.92) {
+      ambiance.burstDust(player.group.position.x, player.group.position.z);
+    }
   } else {
     playerWalkPhase = 0;
     playerLift *= Math.exp(-dt * 14);
@@ -541,22 +776,79 @@ function tick(): void {
 
   if (celebrateT > 0) celebrateT -= dt;
   for (const runtime of npcRuntimes) {
-    updateNpcBehaviors(runtime, dt, player.group.position, emoteLayer, overlay.root, {
-      celebrate: celebrateT > 0,
-    });
+    // Freeze NPC patrol during framed evidence stills.
+    if (!evidenceCamLock) {
+      updateNpcBehaviors(runtime, dt, player.group.position, emoteLayer, overlay.root, {
+        celebrate: celebrateT > 0,
+      });
+    }
+    // Talking face when player is in dialogue with this NPC.
+    if (overlay.isDialogueOpen() && !overlay.isMonumentOpen() && !overlay.isCaptureOpen()) {
+      const nearbyTalk = nearestNpc();
+      if (nearbyTalk?.id === runtime.npc.id) {
+        runtime.actor.setFace(Math.sin(clock.elapsedTime * 8) > 0 ? "talk" : "smile");
+      } else {
+        runtime.actor.setFace("neutral");
+      }
+    } else if (celebrateT > 0) {
+      runtime.actor.setFace("smile");
+    } else {
+      runtime.actor.setFace("neutral");
+    }
+  }
+  if (overlay.isDialogueOpen() || catchShowcase) {
+    player.setFace(catchShowcase ? "smile" : "talk");
+  } else if (!moving) {
+    player.setFace("neutral");
   }
 
-  const camTarget = new Vector3(
-    player.group.position.x + CAM_OFFSET.x,
-    CAM_OFFSET.y,
-    player.group.position.z + CAM_OFFSET.z,
-  );
-  if (reducedMotion) {
-    camera.position.copy(camTarget);
-  } else {
-    camera.position.lerp(camTarget, 1 - Math.exp(-dt * 4.2));
+  ambiance.update(clock.elapsedTime, dt);
+  easterEggs.update(clock.elapsedTime);
+
+  const wantZoom =
+    catchShowcase || overlay.isCaptureOpen()
+      ? CAM_CATCH_ZOOM
+      : overlay.isDialogueOpen()
+        ? CAM_DIALOGUE_ZOOM
+        : 1;
+  camZoom += (wantZoom - camZoom) * (1 - Math.exp(-dt * 3.4));
+  // Catch pose: eye-level front cam — head + held critter sit above the card.
+  const lookY = catchShowcase
+    ? 1.55
+    : overlay.isCaptureOpen()
+      ? 1.5
+      : overlay.isDialogueOpen()
+        ? 1.25
+        : 1.05;
+  // Evidence stills (village / axe / helldivers) freeze the framed camera.
+  if (!evidenceCamLock) {
+    let camTarget: Vector3;
+    if (catchShowcase) {
+      const yaw = catchShowcase.faceYaw;
+      const dist = 3.25;
+      camTarget = new Vector3(
+        player.group.position.x + Math.sin(yaw) * dist,
+        2.12,
+        player.group.position.z + Math.cos(yaw) * dist,
+      );
+      if (camera.view !== null) camera.clearViewOffset();
+      // Hard-snap during catch so evidence shots never lag behind the pose.
+      camera.position.copy(camTarget);
+    } else {
+      if (camera.view !== null) camera.clearViewOffset();
+      camTarget = new Vector3(
+        player.group.position.x + CAM_OFFSET.x * camZoom,
+        CAM_OFFSET.y * (0.88 + camZoom * 0.12),
+        player.group.position.z + CAM_OFFSET.z * camZoom,
+      );
+    }
+    if (reducedMotion) {
+      camera.position.copy(camTarget);
+    } else {
+      camera.position.lerp(camTarget, 1 - Math.exp(-dt * 5.2));
+    }
+    camera.lookAt(player.group.position.x, lookY, player.group.position.z);
   }
-  camera.lookAt(player.group.position.x, 1.1, player.group.position.z);
 
   sun.target.position.copy(player.group.position);
   sun.position.set(
@@ -605,9 +897,100 @@ function tick(): void {
 }
 
 function faceFish(actor: CritterActor): void {
-  const dx = actor.group.position.x - player.group.position.x;
-  const dz = actor.group.position.z - player.group.position.z;
+  const target = actor.shadow ?? actor.group;
+  const dx = target.position.x - player.group.position.x;
+  const dz = target.position.z - player.group.position.z;
   player.group.rotation.y = Math.atan2(dx, dz);
 }
+
+// Evidence / screenshot helpers: ?evidence=village|catch|dialogue|work|axe|helldivers
+const evidence = new URLSearchParams(window.location.search).get("evidence");
+if (evidence === "catch") {
+  overlay.setTool(2);
+  syncTools(2);
+  const fishActor =
+    critters.actors.find((a) => a.def.id === "windfish" && !a.caught) ??
+    critters.actors.find((a) => a.def.kind === "fish" && !a.caught);
+  if (fishActor) {
+    player.group.position.set(DOCK.x, 0, DOCK.z - 0.8);
+    player.group.rotation.y = Math.PI;
+    camera.position.set(DOCK.x, 2.12, DOCK.z - 0.8 - 3.25);
+    camera.lookAt(DOCK.x, 1.55, DOCK.z - 0.8);
+    window.setTimeout(() => startCatchShowcase(fishActor), 200);
+  }
+} else if (evidence === "axe") {
+  const axe = easterEggs.inspectables.find((e) => e.id === "leviathan");
+  if (axe) {
+    evidenceCamLock = true;
+    player.group.position.set(axe.position.x + 2.4, 0, axe.position.z + 3.4);
+    player.group.rotation.y = -2.5;
+    // Clean unobstructed 3/4 close-up on the full Leviathan Axe (blade, runes, haft & pommel)
+    camera.position.set(axe.position.x + 2.15, 2.02, axe.position.z + 3.15);
+    camera.lookAt(axe.position.x + 0.68, 1.68, axe.position.z + 0.30);
+    window.setTimeout(
+      () => overlay.openInspect(axe.title, axe.line),
+      350,
+    );
+  }
+} else if (evidence === "helldivers") {
+  const flag = easterEggs.inspectables.find((e) => e.id === "helldivers");
+  if (flag) {
+    evidenceCamLock = true;
+    player.group.position.set(flag.position.x + 1.6, 0, flag.position.z + 3.2);
+    player.group.rotation.y = Math.PI + 0.2;
+    // Unobstructed front view framing both the waving Helldivers 2 flag AND the « Douce Liberté » sign
+    camera.position.set(flag.position.x + 0.85, 2.35, flag.position.z + 4.85);
+    camera.lookAt(flag.position.x + 0.65, 1.85, flag.position.z + 0.25);
+    window.setTimeout(
+      () => overlay.openInspect(flag.title, flag.line),
+      400,
+    );
+  }
+} else if (evidence === "dialogue" || evidence === "work") {
+  const workNpc = NPCS.find((n) => n.id === "work") ?? NPCS[0]!;
+  player.group.position.set(workNpc.position.x, 0, workNpc.position.z + 1.6);
+  window.setTimeout(() => {
+    overlay.openDialogue(workNpc);
+    const suite = document.querySelector<HTMLButtonElement>(".dialogue-card .btn.leaf");
+    suite?.click();
+  }, 500);
+} else if (evidence === "village") {
+  // Plaza still from the SE — avoid clipping Nathan’s house (+Z).
+  evidenceCamLock = true;
+  const stage = { x: 0, z: 0 };
+  player.group.position.set(stage.x - 1.05, 0, stage.z + 0.85);
+  player.group.rotation.y = 0.75;
+  const lichiiRuntime = npcRuntimes.find((r) => r.npc.id === "lichii");
+  if (lichiiRuntime) {
+    lichiiRuntime.actor.group.position.set(stage.x + 0.7, 0, stage.z + 0.15);
+    lichiiRuntime.actor.group.rotation.y = -0.55;
+    lichiiRuntime.noticed = true;
+    lichiiRuntime.called = true;
+    lichiiRuntime.actor.setFace("smile");
+  }
+  const argentRuntime = npcRuntimes.find((r) => r.npc.id === "argent");
+  if (argentRuntime) {
+    argentRuntime.actor.group.position.set(stage.x + 1.65, 0, stage.z + 0.15);
+    argentRuntime.actor.group.rotation.y = -0.22;
+    argentRuntime.noticed = true;
+    argentRuntime.called = true;
+    argentRuntime.actor.setFace("smile");
+  }
+  // Close front-3/4 framing of player + Lichii (Arthur Morgan hat) + Argent (ginger bun & bow) with emerald grass & houses behind
+  player.group.rotation.y = 0.25;
+  if (lichiiRuntime) {
+    lichiiRuntime.actor.group.position.set(stage.x + 0.35, 0, stage.z + 0.50);
+    lichiiRuntime.actor.group.rotation.y = 0.08;
+  }
+  camera.position.set(stage.x + 0.70, 2.25, stage.z + 4.55);
+  camera.lookAt(stage.x + 0.30, 1.12, stage.z + 0.10);
+}
+
+// Evidence helper — keep catch pose timing readable for screenshots.
+(window as unknown as { __islandDebug?: () => unknown }).__islandDebug = () => ({
+  catchT: catchShowcase?.t ?? null,
+  captureOpen: overlay.isCaptureOpen(),
+  calls: renderer.info.render.calls,
+});
 
 requestAnimationFrame(tick);

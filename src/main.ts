@@ -75,20 +75,20 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = SRGBColorSpace;
 renderer.toneMapping = ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFSoftShadowMap;
 
 const scene = new Scene();
-scene.background = new Color("#8ec8ea");
-scene.fog = new Fog("#f0d2a4", 48, 105);
+scene.background = new Color("#6eb6f0");
+scene.fog = new Fog("#b8e0ff", 52, 118);
 
 const camera = new PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 180);
 camera.position.set(CAM_OFFSET.x, CAM_OFFSET.y, CAM_OFFSET.z);
 let camZoom = 1;
 
-const hemi = new HemisphereLight("#ffe2b0", "#6f9a4a", 1.12);
-const sun = new DirectionalLight("#fff0c8", 1.62);
+const hemi = new HemisphereLight("#c8e8ff", "#6f9a4a", 1.18);
+const sun = new DirectionalLight("#fff4d4", 1.68);
 sun.position.set(18, 26, 12);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);

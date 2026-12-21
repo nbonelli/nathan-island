@@ -543,6 +543,11 @@ function tick(): void {
     } else if (overlay.isDialogueOpen()) {
       overlay.closeDialogue();
     } else if (nearby) {
+      const rt = npcRuntimes.find((r) => r.npc.id === nearby.id);
+      if (rt) {
+        rt.actor.triggerHop?.();
+        showEmote(rt, "joy", emoteLayer, 1.4);
+      }
       overlay.openDialogue(nearby);
     } else if (nearbyMonument) {
       overlay.openMonument(nearbyMonument);
@@ -682,19 +687,19 @@ function tick(): void {
     const held = catchShowcase.actor.group;
     // Hold clearly ABOVE the head, toward the camera — no clipping with the face.
     // Keep the critter in front of the face, large and centered in the upper half.
+    const kind = catchShowcase.actor.def.id;
     held.position.set(
       player.group.position.x + Math.sin(catchShowcase.faceYaw) * 0.42,
-      2.18 + Math.sin(clock.elapsedTime * 5) * 0.035,
+      (kind === "windfish" ? 2.08 : 2.18) + Math.sin(clock.elapsedTime * 5) * 0.03,
       player.group.position.z + Math.cos(catchShowcase.faceYaw) * 0.42,
     );
     // Face Wind Fish head (+X) 3/4 toward the camera so eyes, striped headband & wings shine!
     held.rotation.set(
-      0.10,
-      catchShowcase.faceYaw - Math.PI * 0.34 + Math.sin(clock.elapsedTime * 1.2) * 0.14,
-      0.06,
+      0.12,
+      catchShowcase.faceYaw - Math.PI * 0.30 + Math.sin(clock.elapsedTime * 1.1) * 0.1,
+      0.04,
     );
-    const kind = catchShowcase.actor.def.id;
-    const fishScale = kind === "windfish" ? 1.28 : kind === "manta" ? 1.45 : 1.6;
+    const fishScale = kind === "windfish" ? 1.06 : kind === "manta" ? 1.45 : 1.6;
     held.scale.setScalar(
       catchShowcase.actor.def.kind === "fish" ? fishScale : 1.9,
     );
@@ -776,11 +781,14 @@ function tick(): void {
 
   if (celebrateT > 0) celebrateT -= dt;
   for (const runtime of npcRuntimes) {
-    // Freeze NPC patrol during framed evidence stills.
+    // Freeze NPC patrol during framed evidence stills while keeping tail wag & ear twitch alive.
     if (!evidenceCamLock) {
       updateNpcBehaviors(runtime, dt, player.group.position, emoteLayer, overlay.root, {
         celebrate: celebrateT > 0,
+        elapsed: clock.elapsedTime,
       });
+    } else {
+      runtime.actor.animateIdle?.(clock.elapsedTime, dt, 0);
     }
     // Talking face when player is in dialogue with this NPC.
     if (overlay.isDialogueOpen() && !overlay.isMonumentOpen() && !overlay.isCaptureOpen()) {
@@ -954,36 +962,53 @@ if (evidence === "catch") {
     const suite = document.querySelector<HTMLButtonElement>(".dialogue-card .btn.leaf");
     suite?.click();
   }, 500);
+} else if (evidence === "human") {
+  evidenceCamLock = true;
+  player.group.position.set(0, 0, 0.2);
+  player.group.rotation.y = 0.16;
+  player.setFace("neutral");
+  camera.position.set(0.32, 1.48, 2.45);
+  camera.lookAt(0, 1.02, 0.2);
+} else if (evidence === "crucifix") {
+  const shrine = easterEggs.inspectables.find((e) => e.id === "crucifix");
+  if (shrine) {
+    evidenceCamLock = true;
+    player.group.position.set(shrine.position.x - 1.65, 0, shrine.position.z + 2.35);
+    player.group.rotation.y = 2.45;
+    camera.position.set(shrine.position.x + 1.05, 2.15, shrine.position.z + 4.55);
+    camera.lookAt(shrine.position.x + 0.25, 1.62, shrine.position.z + 0.1);
+    window.setTimeout(
+      () => overlay.openInspect(shrine.title, shrine.line),
+      350,
+    );
+  }
 } else if (evidence === "village") {
-  // Plaza still from the SE — avoid clipping Nathan’s house (+Z).
+  // Sunny plaza showcase: sole human player surrounded by original ACNH animal villagers
   evidenceCamLock = true;
   const stage = { x: 0, z: 0 };
-  player.group.position.set(stage.x - 1.05, 0, stage.z + 0.85);
-  player.group.rotation.y = 0.75;
-  const lichiiRuntime = npcRuntimes.find((r) => r.npc.id === "lichii");
-  if (lichiiRuntime) {
-    lichiiRuntime.actor.group.position.set(stage.x + 0.7, 0, stage.z + 0.15);
-    lichiiRuntime.actor.group.rotation.y = -0.55;
-    lichiiRuntime.noticed = true;
-    lichiiRuntime.called = true;
-    lichiiRuntime.actor.setFace("smile");
-  }
-  const argentRuntime = npcRuntimes.find((r) => r.npc.id === "argent");
-  if (argentRuntime) {
-    argentRuntime.actor.group.position.set(stage.x + 1.65, 0, stage.z + 0.15);
-    argentRuntime.actor.group.rotation.y = -0.22;
-    argentRuntime.noticed = true;
-    argentRuntime.called = true;
-    argentRuntime.actor.setFace("smile");
-  }
-  // Close front-3/4 framing of player + Lichii (Arthur Morgan hat) + Argent (ginger bun & bow) with emerald grass & houses behind
-  player.group.rotation.y = 0.25;
-  if (lichiiRuntime) {
-    lichiiRuntime.actor.group.position.set(stage.x + 0.35, 0, stage.z + 0.50);
-    lichiiRuntime.actor.group.rotation.y = 0.08;
-  }
-  camera.position.set(stage.x + 0.70, 2.25, stage.z + 4.55);
-  camera.lookAt(stage.x + 0.30, 1.12, stage.z + 0.10);
+  player.group.position.set(stage.x - 1.35, 0, stage.z + 0.65);
+  player.group.rotation.y = 0.22;
+  player.setFace("neutral");
+
+  const placeNpc = (id: string, x: number, z: number, rotY: number, mood: "neutral" | "smile" = "neutral") => {
+    const rt = npcRuntimes.find((r) => r.npc.id === id);
+    if (rt) {
+      rt.actor.group.position.set(x, 0, z);
+      rt.actor.group.rotation.y = rotY;
+      rt.noticed = true;
+      rt.called = true;
+      rt.actor.setFace(mood);
+    }
+  };
+  // Fox (Arthur Morgan hat), Owl (glasses), Red Panda, Cream Rabbit
+  placeNpc("lichii", stage.x - 0.15, stage.z + 0.55, 0.06, "neutral");
+  placeNpc("work", stage.x + 0.98, stage.z + 0.42, -0.14, "neutral");
+  placeNpc("argent", stage.x + 2.05, stage.z + 0.68, -0.32, "neutral");
+  placeNpc("vetolib", stage.x - 0.72, stage.z - 0.85, 0.12, "smile");
+  placeNpc("geoprice", stage.x + 0.48, stage.z - 0.92, -0.08, "neutral");
+
+  camera.position.set(stage.x + 0.35, 2.25, stage.z + 5.15);
+  camera.lookAt(stage.x + 0.28, 1.05, stage.z + 0.15);
 }
 
 // Evidence helper — keep catch pose timing readable for screenshots.

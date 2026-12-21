@@ -47,9 +47,9 @@ function makeEmoteTexture(label: string): CanvasTexture {
 }
 
 const EMOTE_LABEL: Record<EmoteKind, string> = {
-  wave: "Salut",
-  joy: "* *",
-  clap: "Clap",
+  wave: "👋",
+  joy: "♥",
+  clap: "★",
   think: "…",
   music: "♪",
   surprise: "!",
@@ -129,7 +129,7 @@ export function updateNpcBehaviors(
   playerPos: Vector3,
   emoteParent: Group,
   hudRoot: HTMLElement,
-  opts?: { celebrate?: boolean; playerEmote?: EmoteKind | null },
+  opts?: { celebrate?: boolean; playerEmote?: EmoteKind | null; elapsed?: number },
 ): void {
   const runtime = runtimes;
   runtime.blinkT -= dt;
@@ -160,6 +160,7 @@ export function updateNpcBehaviors(
     if (!runtime.noticed) {
       runtime.noticed = true;
       showEmote(runtime, "surprise", emoteParent, 1.2);
+      runtime.actor.triggerHop?.();
     }
     faceToward(runtime.actor.group, playerPos);
     runtime.waveT = Math.max(runtime.waveT, 0.8);
@@ -209,8 +210,18 @@ export function updateNpcBehaviors(
   if (moving) runtime.walkPhase += dt * 9;
   runtime.actor.setWalk(runtime.walkPhase, moving);
   runtime.actor.group.position.y = moving
-    ? Math.abs(Math.sin(runtime.walkPhase)) * 0.08
+    ? Math.abs(Math.sin(runtime.walkPhase)) * 0.09
     : 0;
+
+  let lookYaw = 0;
+  if (dist < 6.5) {
+    const desired = Math.atan2(dx, dz);
+    let diff = desired - runtime.actor.group.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    lookYaw = diff;
+  }
+  runtime.actor.animateIdle?.(opts?.elapsed ?? 0, dt, lookYaw);
 
   if (runtime.waveT > 0) {
     runtime.waveT -= dt;
@@ -255,6 +266,9 @@ export function broadcastPlayerEmote(
       const reply: EmoteKind =
         kind === "think" ? "think" : kind === "joy" ? "joy" : kind === "clap" ? "clap" : "wave";
       showEmote(runtime, reply, emoteParent, 1.6);
+      runtime.actor.triggerHop?.();
+      runtime.waveT = Math.max(runtime.waveT, 1.1);
+      runtime.actor.setFace("smile");
     }
   }
 }

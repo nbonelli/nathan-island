@@ -563,9 +563,9 @@ export function createAnimalNpcActor(
     }
   } else if (spec.species === "owl") {
     // Cream facial disc + cute golden triangular owl beak + tufted owl ear-brows
-    const disc = new Mesh(new SphereGeometry(0.32, 18, 14), secMat.material);
-    disc.position.set(0, -0.02, 0.075);
-    disc.scale.set(1.02, 0.94, 0.88);
+    const disc = new Mesh(new SphereGeometry(0.285, 18, 14), secMat.material);
+    disc.position.set(0, -0.03, 0.045);
+    disc.scale.set(1.0, 0.92, 0.86);
     head.add(disc);
 
     const beak = new Mesh(new ConeGeometry(0.056, 0.115, 4), noseMat.material);

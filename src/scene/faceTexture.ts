@@ -63,8 +63,8 @@ function paintHumanEye(
   }
 
   // Authentic ACNH vertical-oval human eye (like the 2nd reference screenshot)
-  const rx = mood === "surprise" ? 28 : 26;
-  const ry = mood === "surprise" ? 40 : 35;
+  const rx = mood === "surprise" ? 36 : 33;
+  const ry = mood === "surprise" ? 48 : 44;
 
   // Clean bright white sclera
   ctx.fillStyle = "#ffffff";
@@ -129,8 +129,8 @@ function paintAnimalEye(
   }
 
   // Expressive glossy ACNH animal eye (big vertical oval, cute high contrast)
-  const rx = mood === "surprise" ? 34 : 31;
-  const ry = mood === "surprise" ? 44 : 40;
+  const rx = mood === "surprise" ? 46 : 42;
+  const ry = mood === "surprise" ? 58 : 54;
 
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
@@ -264,11 +264,11 @@ function renderFace(
   }
 
   if (p.style === "animal") {
-    paintAnimalEye(ctx, 164, 240, -1, closed, p.iris, Boolean(p.lashes), mood);
-    paintAnimalEye(ctx, 348, 240, 1, closed, p.iris, Boolean(p.lashes), mood);
+    paintAnimalEye(ctx, 152, 224, -1, closed, p.iris, Boolean(p.lashes), mood);
+    paintAnimalEye(ctx, 360, 224, 1, closed, p.iris, Boolean(p.lashes), mood);
   } else {
-    paintHumanEye(ctx, 168, 244, -1, closed, p.iris, p.brow, mood);
-    paintHumanEye(ctx, 344, 244, 1, closed, p.iris, p.brow, mood);
+    paintHumanEye(ctx, 156, 236, -1, closed, p.iris, p.brow, mood);
+    paintHumanEye(ctx, 356, 236, 1, closed, p.iris, p.brow, mood);
   }
 
   if (!p.hideMouth) {

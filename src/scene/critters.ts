@@ -278,19 +278,24 @@ function fishMesh(def: CritterDef, uniforms: RollingUniforms): Group {
     const whaleTex = new CanvasTexture(skinCanvas);
     whaleTex.colorSpace = SRGBColorSpace;
     whaleTex.needsUpdate = true;
-    const whaleSkinMat = createToonStandard("#ffffff", uniforms, {
+    const dorsalMat = createToonStandard("#6882c2", uniforms, {
       flatShading: false,
-      roughness: 0.52,
-      rimColor: "#d8e6ff",
-      rimStrength: 0.14,
-      cacheKey: "windfish-skin-v2",
+      roughness: 0.48,
+      rimColor: "#dce8ff",
+      rimStrength: 0.16,
+      cacheKey: "windfish-dorsal-v3",
     });
-    whaleSkinMat.material.map = whaleTex;
-    whaleSkinMat.material.needsUpdate = true;
-
-    const body = new Mesh(whaleGeo, whaleSkinMat.material);
+    const body = new Mesh(whaleGeo, dorsalMat.material);
     body.scale.set(1.04, 0.9, 0.88);
     body.castShadow = true;
+
+    // Smooth cream ventral belly tucked cleanly into lower half
+    const bellyGeo = new LatheGeometry(whalePts, 24);
+    bellyGeo.rotateZ(-Math.PI / 2);
+    const under = new Mesh(bellyGeo, belly.material);
+    under.scale.set(0.95, 0.54, 0.78);
+    under.position.set(0.01, -0.105, 0);
+    g.add(under);
 
     // Iconic red / yellow / blue striped Link's Awakening headband fitted snugly on the brow
     const bandCanvas = document.createElement("canvas");

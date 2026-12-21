@@ -136,10 +136,10 @@ function addHumanHair(
 ): void {
   // Smooth upper crown dome
   const cap = new Mesh(
-    new SphereGeometry(0.368, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    new SphereGeometry(0.368, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.36),
     hairMat.material,
   );
-  cap.position.set(0, 0.025, -0.015);
+  cap.position.set(0, 0.04, -0.02);
   cap.scale.set(1.045, 1.03, 1.02);
   cap.castShadow = true;
   cap.customDepthMaterial = hairMat.depth;
@@ -156,12 +156,12 @@ function addHumanHair(
 
   // Crisp serrated ACNH bangs framing forehead well above eyes (y >= +0.165)
   const bangLocks: Array<[number, number, number, number, number, number]> = [
-    [-0.19, 0.21, 0.295, 0.058, 0.13, 0.24],
-    [-0.11, 0.225, 0.33, 0.062, 0.14, 0.12],
-    [-0.03, 0.23, 0.345, 0.066, 0.145, 0.03],
-    [0.05, 0.23, 0.342, 0.064, 0.14, -0.06],
-    [0.13, 0.22, 0.322, 0.060, 0.135, -0.15],
-    [0.20, 0.205, 0.285, 0.055, 0.125, -0.25],
+    [-0.20, 0.24, 0.26, 0.056, 0.13, 0.28],
+    [-0.12, 0.255, 0.295, 0.062, 0.14, 0.14],
+    [-0.04, 0.26, 0.312, 0.066, 0.145, 0.04],
+    [0.04, 0.26, 0.312, 0.064, 0.145, -0.05],
+    [0.12, 0.255, 0.292, 0.060, 0.14, -0.15],
+    [0.20, 0.24, 0.258, 0.055, 0.13, -0.28],
   ];
   for (const [bx, by, bz, r, h, rz] of bangLocks) {
     const lock = new Mesh(new ConeGeometry(r, h, 10), hairMat.material);

@@ -149,7 +149,7 @@ for (const bench of benches) scene.add(bench.group);
 
 const player = createVillager(
   {
-    shirt: "#d9844a",
+    shirt: "#e04238",
     accent: "#5a3b28",
     hair: "#5a3b28",
     shoe: "#3a2a22",
@@ -964,11 +964,11 @@ if (evidence === "catch") {
   }, 500);
 } else if (evidence === "human") {
   evidenceCamLock = true;
-  player.group.position.set(0, 0, 0.2);
-  player.group.rotation.y = 0.16;
+  player.group.position.set(1.65, 0, -2.1);
+  player.group.rotation.y = 0.18;
   player.setFace("neutral");
-  camera.position.set(0.32, 1.48, 2.45);
-  camera.lookAt(0, 1.02, 0.2);
+  camera.position.set(1.98, 1.46, 0.25);
+  camera.lookAt(1.65, 1.02, -2.1);
 } else if (evidence === "crucifix") {
   const shrine = easterEggs.inspectables.find((e) => e.id === "crucifix");
   if (shrine) {
@@ -985,7 +985,7 @@ if (evidence === "catch") {
 } else if (evidence === "village") {
   // Sunny plaza showcase: sole human player surrounded by original ACNH animal villagers
   evidenceCamLock = true;
-  const stage = { x: 0, z: 0 };
+  const stage = { x: 0, z: -2.4 };
   player.group.position.set(stage.x - 1.35, 0, stage.z + 0.65);
   player.group.rotation.y = 0.22;
   player.setFace("neutral");
@@ -1007,7 +1007,7 @@ if (evidence === "catch") {
   placeNpc("vetolib", stage.x - 0.72, stage.z - 0.85, 0.12, "smile");
   placeNpc("geoprice", stage.x + 0.48, stage.z - 0.92, -0.08, "neutral");
 
-  camera.position.set(stage.x + 0.35, 2.25, stage.z + 5.15);
+  camera.position.set(stage.x + 0.35, 2.05, stage.z + 4.85);
   camera.lookAt(stage.x + 0.28, 1.05, stage.z + 0.15);
 }
 

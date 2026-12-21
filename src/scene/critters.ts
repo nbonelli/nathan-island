@@ -224,144 +224,199 @@ function fishMesh(def: CritterDef, uniforms: RollingUniforms): Group {
   const parts: Mesh[] = [];
 
   if (def.id === "windfish") {
-    // Wind Fish (Link's Awakening) — smooth LatheGeometry periwinkle whale, cream belly,
-    // sculpted white/gold feathered wings, wrapped red/yellow/blue striped headband, glossy eyes, curved fluke.
+    // Coherent, iconic Wind Fish (Link's Awakening):
+    // Single smooth whale body with painted dorsal-periwinkle / cream-pleated belly texture,
+    // snug red/yellow/blue striped brow headband with golden emblem, symmetrical feathered wings,
+    // small pectoral fins, graceful curved tail fluke, and soft expressive eyes.
     const whalePts = [
-      new Vector2(0.01, -0.58), // tail peduncle tip
-      new Vector2(0.055, -0.44),
-      new Vector2(0.11, -0.28),
-      new Vector2(0.19, -0.10),
-      new Vector2(0.245, 0.08), // plump mid-body
-      new Vector2(0.26, 0.24),  // broad forehead
-      new Vector2(0.22, 0.38),
-      new Vector2(0.13, 0.46),
-      new Vector2(0.01, 0.50),  // rounded nose
+      new Vector2(0.01, -0.56), // tail peduncle tip
+      new Vector2(0.048, -0.44),
+      new Vector2(0.095, -0.28),
+      new Vector2(0.165, -0.10),
+      new Vector2(0.225, 0.08), // plump mid-body
+      new Vector2(0.242, 0.24), // broad gentle forehead
+      new Vector2(0.21, 0.37),
+      new Vector2(0.13, 0.45),
+      new Vector2(0.01, 0.49), // smooth rounded snout
     ];
-    const whaleGeo = new LatheGeometry(whalePts, 24);
-    whaleGeo.rotateZ(-Math.PI / 2); // +X = nose, -X = tail
-    const body = new Mesh(whaleGeo, bodyMat.material);
-    body.scale.set(1.0, 0.92, 0.88);
+    const whaleGeo = new LatheGeometry(whalePts, 28);
+    whaleGeo.rotateZ(-Math.PI / 2); // +X = snout, -X = tail
+
+    // Paint cohesive lavender-periwinkle back + cream grooved whale belly + subtle smile
+    const skinCanvas = document.createElement("canvas");
+    skinCanvas.width = 512;
+    skinCanvas.height = 256;
+    const sctx = skinCanvas.getContext("2d");
+    if (sctx) {
+      // Base periwinkle-blue whale back
+      sctx.fillStyle = "#6d85be";
+      sctx.fillRect(0, 0, 512, 256);
+
+      // Soft dorsal highlight band along top (after rotateZ(-PI/2), u wraps around body circumference)
+      // In LatheGeometry before rotateZ, theta=0 is +X (which becomes -Y = belly after rotateZ(-PI/2)!).
+      // So u near 0 and 1 is the ventral belly, and u near 0.5 is the dorsal back.
+      const paintBelly = (uCenter: number, halfWidth: number) => {
+        sctx.fillStyle = "#f6f0e0";
+        sctx.fillRect(uCenter - halfWidth, 0, halfWidth * 2, 256);
+        // Subtle whale ventral pleats/grooves
+        sctx.strokeStyle = "rgba(155, 165, 188, 0.42)";
+        sctx.lineWidth = 3;
+        for (let gx = uCenter - halfWidth + 14; gx < uCenter + halfWidth - 10; gx += 16) {
+          sctx.beginPath();
+          sctx.moveTo(gx, 96);
+          sctx.lineTo(gx, 244);
+          sctx.stroke();
+        }
+      };
+      paintBelly(0, 112);
+      paintBelly(512, 112);
+
+      // Subtle dorsal starry sheen along top (u ~ 256)
+      sctx.fillStyle = "rgba(168, 194, 244, 0.35)";
+      sctx.fillRect(190, 60, 132, 160);
+    }
+    const whaleTex = new CanvasTexture(skinCanvas);
+    whaleTex.colorSpace = SRGBColorSpace;
+    whaleTex.needsUpdate = true;
+    const whaleSkinMat = createToonStandard("#ffffff", uniforms, {
+      flatShading: false,
+      roughness: 0.52,
+      rimColor: "#d8e6ff",
+      rimStrength: 0.14,
+      cacheKey: "windfish-skin-v2",
+    });
+    whaleSkinMat.material.map = whaleTex;
+    whaleSkinMat.material.needsUpdate = true;
+
+    const body = new Mesh(whaleGeo, whaleSkinMat.material);
+    body.scale.set(1.04, 0.9, 0.88);
     body.castShadow = true;
 
-    // Smooth cream ventral belly
-    const bellyGeo = new LatheGeometry(whalePts, 20);
-    bellyGeo.rotateZ(-Math.PI / 2);
-    const under = new Mesh(bellyGeo, belly.material);
-    under.scale.set(0.92, 0.58, 0.78);
-    under.position.set(0.02, -0.095, 0);
-
-    // Striped red/yellow/blue headband wrapped snugly around the forehead (NO floating boxes!)
+    // Iconic red / yellow / blue striped Link's Awakening headband fitted snugly on the brow
     const bandCanvas = document.createElement("canvas");
     bandCanvas.width = 256;
     bandCanvas.height = 64;
     const bctx = bandCanvas.getContext("2d");
     if (bctx) {
-      const stripes = ["#e04646", "#f7d44c", "#2d74c4", "#f7d44c", "#e04646", "#2d74c4"];
-      const sw = 256 / stripes.length;
-      stripes.forEach((col, idx) => {
-        bctx.fillStyle = col;
-        bctx.fillRect(idx * sw, 0, sw + 1, 64);
-      });
-      bctx.fillStyle = "#ffe888";
-      bctx.fillRect(0, 0, 256, 6);
-      bctx.fillRect(0, 58, 256, 6);
+      bctx.fillStyle = "#e24a4a";
+      bctx.fillRect(0, 0, 256, 22);
+      bctx.fillStyle = "#f7d44c";
+      bctx.fillRect(0, 22, 256, 20);
+      bctx.fillStyle = "#2f78c8";
+      bctx.fillRect(0, 42, 256, 22);
+      bctx.fillStyle = "#ffe98a";
+      bctx.fillRect(0, 0, 256, 4);
+      bctx.fillRect(0, 60, 256, 4);
     }
     const bandTex = new CanvasTexture(bandCanvas);
     bandTex.colorSpace = SRGBColorSpace;
     bandTex.needsUpdate = true;
     const headbandMat = createToonStandard("#ffffff", uniforms, {
       flatShading: false,
-      roughness: 0.65,
+      roughness: 0.58,
       rim: false,
-      cacheKey: "windfish-headband",
+      cacheKey: "windfish-headband-v2",
     });
     headbandMat.material.map = bandTex;
     headbandMat.material.emissive.set("#ffffff");
     headbandMat.material.emissiveMap = bandTex;
-    headbandMat.material.emissiveIntensity = 0.22;
+    headbandMat.material.emissiveIntensity = 0.18;
     headbandMat.material.needsUpdate = true;
+
     const headband = new Mesh(
-      new CylinderGeometry(0.254, 0.266, 0.105, 24, 1, true),
+      new CylinderGeometry(0.243, 0.252, 0.085, 28, 1, true),
       headbandMat.material,
     );
-    headband.rotation.z = Math.PI / 2 - 0.08;
-    headband.position.set(0.23, 0.01, 0);
-    headband.scale.set(0.96, 1.0, 0.91);
+    headband.rotation.z = Math.PI / 2 - 0.1;
+    headband.position.set(0.245, 0.015, 0);
+    headband.scale.set(0.95, 1.0, 0.89);
 
-    // Sculpted white & gold feathered wings (ExtrudeGeometry)
-    const wingMat = createToonStandard("#fffdf7", uniforms, {
+    // Small golden forehead crest jewel on top of the headband
+    const goldMat = createToonStandard("#f5cb4c", uniforms, {
       flatShading: false,
-      roughness: 0.55,
-      rimColor: "#fff4cc",
-      rimStrength: 0.12,
+      roughness: 0.3,
+      metalness: 0.35,
     });
-    const gold = createToonStandard("#f0c84b", uniforms, {
+    const crest = new Mesh(new SphereGeometry(0.036, 10, 8), goldMat.material);
+    crest.position.set(0.28, 0.225, 0);
+    crest.scale.set(1.25, 0.72, 1.05);
+
+    // Symmetrical, gracefully proportioned feathered wings (fit cleanly inside catch frame!)
+    const wingMat = createToonStandard("#fffdf6", uniforms, {
       flatShading: false,
-      roughness: 0.35,
-      metalness: 0.25,
+      roughness: 0.52,
+      rimColor: "#fff3c4",
+      rimStrength: 0.16,
     });
     const wingShape = new Shape();
     wingShape.moveTo(0, 0);
-    wingShape.quadraticCurveTo(0.18, 0.14, 0.42, 0.24);
-    wingShape.quadraticCurveTo(0.64, 0.30, 0.72, 0.14);
-    wingShape.quadraticCurveTo(0.60, 0.04, 0.52, -0.02);
-    wingShape.quadraticCurveTo(0.40, -0.10, 0.26, -0.08);
-    wingShape.quadraticCurveTo(0.14, -0.14, 0.0, -0.06);
+    wingShape.quadraticCurveTo(0.14, 0.08, 0.34, 0.10);
+    wingShape.quadraticCurveTo(0.48, 0.10, 0.52, 0.02);
+    wingShape.quadraticCurveTo(0.44, -0.04, 0.38, -0.05);
+    wingShape.quadraticCurveTo(0.32, -0.11, 0.24, -0.09);
+    wingShape.quadraticCurveTo(0.16, -0.14, 0.08, -0.10);
+    wingShape.quadraticCurveTo(0.02, -0.10, 0, -0.05);
     wingShape.closePath();
+
     const wingGeo = new ExtrudeGeometry(wingShape, {
-      depth: 0.028,
-      bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.012,
-      bevelSegments: 2,
-    });
-    wingGeo.translate(0, 0, -0.014);
-
-    const wingL = new Mesh(wingGeo, wingMat.material);
-    wingL.position.set(0.06, 0.12, 0.16);
-    wingL.rotation.set(0.45, -Math.PI / 2 + 0.15, 0.18);
-    const wingR = new Mesh(wingGeo, wingMat.material);
-    wingR.position.set(0.06, 0.12, -0.16);
-    wingR.rotation.set(-0.45, Math.PI / 2 - 0.15, -0.18);
-
-    // Golden wing-shoulder crests
-    const goldTrimL = new Mesh(new SphereGeometry(0.055, 8, 6), gold.material);
-    goldTrimL.scale.set(1.8, 0.65, 0.8);
-    goldTrimL.position.set(0.08, 0.15, 0.24);
-    const goldTrimR = goldTrimL.clone();
-    goldTrimR.position.z = -0.24;
-
-    // Graceful twin-lobe curved whale fluke tail (ExtrudeGeometry)
-    const flukeShape = new Shape();
-    flukeShape.moveTo(0, 0);
-    flukeShape.quadraticCurveTo(-0.08, 0.14, -0.18, 0.22);
-    flukeShape.quadraticCurveTo(-0.14, 0.06, -0.09, 0);
-    flukeShape.quadraticCurveTo(-0.14, -0.06, -0.18, -0.22);
-    flukeShape.quadraticCurveTo(-0.08, -0.14, 0, 0);
-    const flukeGeo = new ExtrudeGeometry(flukeShape, {
-      depth: 0.025,
+      depth: 0.024,
       bevelEnabled: true,
       bevelThickness: 0.01,
       bevelSize: 0.01,
       bevelSegments: 2,
     });
-    flukeGeo.rotateX(Math.PI / 2);
-    const fluke = new Mesh(flukeGeo, bodyMat.material);
-    fluke.position.set(-0.52, 0.01, 0);
+    wingGeo.translate(0, 0, -0.012);
 
-    // Glossy eyes on BOTH sides with bright white catchlights
+    // Left (+Z) & Right (-Z) wings sweep symmetrically OUTWARD (+Z / -Z) and slightly upward/back
+    const wingL = new Mesh(wingGeo, wingMat.material);
+    wingL.position.set(0.06, 0.12, 0.17);
+    wingL.rotation.set(0.16, -Math.PI / 2 - 0.18, 0.22);
+
+    const wingR = new Mesh(wingGeo, wingMat.material);
+    wingR.position.set(0.06, 0.12, -0.17);
+    wingR.rotation.set(-0.16, Math.PI / 2 + 0.18, -0.22);
+
+    // Neat small pectoral flippers tucked naturally under the flanks
+    const pecMat = createToonStandard("#6d85be", uniforms, { flatShading: false });
+    for (const s of [-1, 1] as const) {
+      const pec = new Mesh(new SphereGeometry(0.07, 10, 8), pecMat.material);
+      pec.position.set(0.12, -0.12, s * 0.185);
+      pec.scale.set(1.45, 0.34, 0.85);
+      pec.rotation.set(s * 0.28, -s * 0.35, -0.22);
+      g.add(pec);
+    }
+
+    // Graceful horizontal twin-lobe whale tail fluke
+    const flukeShape = new Shape();
+    flukeShape.moveTo(0, 0);
+    flukeShape.quadraticCurveTo(-0.08, 0.13, -0.20, 0.22);
+    flukeShape.quadraticCurveTo(-0.15, 0.06, -0.09, 0);
+    flukeShape.quadraticCurveTo(-0.15, -0.06, -0.20, -0.22);
+    flukeShape.quadraticCurveTo(-0.08, -0.13, 0, 0);
+    const flukeGeo = new ExtrudeGeometry(flukeShape, {
+      depth: 0.022,
+      bevelEnabled: true,
+      bevelThickness: 0.009,
+      bevelSize: 0.009,
+      bevelSegments: 2,
+    });
+    flukeGeo.rotateX(Math.PI / 2);
+    const fluke = new Mesh(flukeGeo, pecMat.material);
+    fluke.position.set(-0.54, 0.005, 0);
+
+    // Soft expressive dark whale eyes with crisp white specular shine
     const specMat = createToonStandard("#ffffff", uniforms, { flatShading: false, rim: false });
-    for (const s of [-1, 1]) {
-      const eye = new Mesh(new SphereGeometry(0.046, 10, 8), eyeWhite.material);
-      eye.position.set(0.34, 0.03, s * 0.195);
-      const pup = new Mesh(new SphereGeometry(0.028, 8, 6), pupil.material);
-      pup.position.set(0.356, 0.03, s * 0.218);
-      const glint = new Mesh(new SphereGeometry(0.011, 6, 5), specMat.material);
-      glint.position.set(0.364, 0.044, s * 0.228);
+    for (const s of [-1, 1] as const) {
+      const eye = new Mesh(new SphereGeometry(0.04, 12, 10), eyeWhite.material);
+      eye.position.set(0.345, 0.02, s * 0.182);
+      const pup = new Mesh(new SphereGeometry(0.027, 10, 8), pupil.material);
+      pup.position.set(0.358, 0.02, s * 0.202);
+      const glint = new Mesh(new SphereGeometry(0.01, 6, 5), specMat.material);
+      glint.position.set(0.365, 0.032, s * 0.212);
       g.add(eye, pup, glint);
     }
 
-    g.add(body, under, headband, wingL, wingR, goldTrimL, goldTrimR, fluke);
+    g.add(body, headband, crest, wingL, wingR, fluke);
     parts.push(wingL, wingR, fluke);
   } else if (def.id === "manta") {
     const body = new Mesh(new SphereGeometry(0.22, 12, 8), bodyMat.material);

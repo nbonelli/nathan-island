@@ -23,7 +23,7 @@ import { createToonStandard } from "./materials";
 import type { RollingUniforms } from "./rollingWorld";
 
 export type EasterInspect = {
-  id: "helldivers" | "leviathan";
+  id: "helldivers" | "leviathan" | "crucifix";
   title: string;
   line: string;
   position: { x: number; z: number };
@@ -385,12 +385,297 @@ function createLeviathanAxe(
   };
 }
 
+
+/**
+ * Peaceful flower-lined hillside crucifix shrine (inspectable with E):
+ * - Two-tier beveled natural stone plinth with white lilies & sky-blue wildflowers
+ * - Small wooden contemplation bench + warm stone vigil lanterns
+ * - Chamfered dark walnut cross, golden INRI plaque, and dignified matte-bronze corpus
+ */
+function createCrucifixShrine(
+  uniforms: RollingUniforms,
+): { group: Group; inspect: EasterInspect } {
+  const g = new Group();
+  g.name = "easter-crucifix";
+  const x = -13.6;
+  const z = -2.8;
+  g.position.set(x, 0, z);
+
+  const stoneLight = createToonStandard("#dbd4c6", uniforms, {
+    flatShading: false,
+    roughness: 0.9,
+  });
+  const stoneMid = createToonStandard("#bfb7a6", uniforms, {
+    flatShading: false,
+    roughness: 0.92,
+  });
+  const walnut = createToonStandard("#4b301d", uniforms, {
+    flatShading: false,
+    roughness: 0.78,
+    rimColor: "#c8a078",
+    rimStrength: 0.12,
+  });
+  const walnutBevel = createToonStandard("#382214", uniforms, {
+    flatShading: false,
+    roughness: 0.84,
+  });
+  const bronze = createToonStandard("#c99d4a", uniforms, {
+    flatShading: false,
+    roughness: 0.34,
+    metalness: 0.44,
+    rimColor: "#fff0c2",
+    rimStrength: 0.18,
+  });
+  const clothGold = createToonStandard("#e8d4a2", uniforms, {
+    flatShading: false,
+    roughness: 0.65,
+  });
+  const benchWood = createToonStandard("#8a5d36", uniforms, {
+    flatShading: false,
+    roughness: 0.85,
+  });
+  const stemMat = createToonStandard("#3a8a42", uniforms, {
+    flatShading: false,
+    roughness: 0.85,
+  });
+  const whitePetal = createToonStandard("#fffdf8", uniforms, {
+    flatShading: false,
+    roughness: 0.72,
+    rim: false,
+  });
+  const bluePetal = createToonStandard("#a8d4f8", uniforms, {
+    flatShading: false,
+    roughness: 0.72,
+    rim: false,
+  });
+  const pollenMat = createToonStandard("#f5cc4c", uniforms, {
+    flatShading: false,
+    roughness: 0.6,
+    rim: false,
+  });
+  const candleGlow = createToonStandard("#ffdf8e", uniforms, {
+    flatShading: false,
+    roughness: 0.2,
+    rim: false,
+    cacheKey: "crucifix-candle-glow",
+  });
+  candleGlow.material.emissive.set("#ffb84d");
+  candleGlow.material.emissiveIntensity = 1.25;
+
+  // 1. Circular stone terrace & stepped plinth
+  const terrace = new Mesh(new CylinderGeometry(1.75, 1.85, 0.1, 24), stoneMid.material);
+  terrace.position.y = 0.05;
+  terrace.receiveShadow = true;
+
+  const baseTier = new Mesh(new BoxGeometry(1.18, 0.28, 1.02), stoneLight.material);
+  baseTier.position.y = 0.24;
+  baseTier.castShadow = true;
+  baseTier.receiveShadow = true;
+
+  const upperTier = new Mesh(new BoxGeometry(0.84, 0.34, 0.72), stoneMid.material);
+  upperTier.position.y = 0.55;
+  upperTier.castShadow = true;
+  upperTier.receiveShadow = true;
+
+  const capSlab = new Mesh(new BoxGeometry(0.92, 0.08, 0.8), stoneLight.material);
+  capSlab.position.y = 0.74;
+  capSlab.castShadow = true;
+
+  g.add(terrace, baseTier, upperTier, capSlab);
+
+  // 2. Chamfered dark walnut wooden cross (y = 0.78 .. 3.12)
+  const crossGroup = new Group();
+  crossGroup.position.set(0, 0.78, 0);
+
+  const verticalCore = new Mesh(new BoxGeometry(0.22, 2.34, 0.16), walnut.material);
+  verticalCore.position.y = 1.17;
+  verticalCore.castShadow = true;
+  const verticalTrim = new Mesh(new BoxGeometry(0.25, 2.28, 0.11), walnutBevel.material);
+  verticalTrim.position.y = 1.17;
+
+  const horizontalCore = new Mesh(new BoxGeometry(1.38, 0.21, 0.155), walnut.material);
+  horizontalCore.position.y = 1.72;
+  horizontalCore.castShadow = true;
+  const horizontalTrim = new Mesh(new BoxGeometry(1.32, 0.24, 0.105), walnutBevel.material);
+  horizontalTrim.position.y = 1.72;
+
+  // Small footrest (suppedaneum)
+  const footrest = new Mesh(new BoxGeometry(0.26, 0.07, 0.16), walnut.material);
+  footrest.position.set(0, 0.74, 0.09);
+
+  // Golden INRI scroll plaque above crossbar
+  const inriCanvas = document.createElement("canvas");
+  inriCanvas.width = 256;
+  inriCanvas.height = 96;
+  const ictx = inriCanvas.getContext("2d");
+  if (ictx) {
+    ictx.fillStyle = "#e6c36c";
+    ictx.fillRect(0, 0, 256, 96);
+    ictx.strokeStyle = "#8a6220";
+    ictx.lineWidth = 8;
+    ictx.strokeRect(6, 6, 244, 84);
+    ictx.fillStyle = "#3a2410";
+    ictx.font = "bold 52px Georgia, serif";
+    ictx.textAlign = "center";
+    ictx.textBaseline = "middle";
+    ictx.fillText("INRI", 128, 50);
+  }
+  const inriTex = new CanvasTexture(inriCanvas);
+  inriTex.colorSpace = SRGBColorSpace;
+  inriTex.needsUpdate = true;
+  const inriMat = createToonStandard("#ffffff", uniforms, {
+    flatShading: false,
+    roughness: 0.45,
+    rim: false,
+    cacheKey: "crucifix-inri-plaque",
+  });
+  inriMat.material.map = inriTex;
+  inriMat.material.emissive = new Color("#ffe8b0");
+  inriMat.material.emissiveMap = inriTex;
+  inriMat.material.emissiveIntensity = 0.16;
+  inriMat.material.needsUpdate = true;
+
+  const inriBack = new Mesh(new BoxGeometry(0.32, 0.13, 0.03), bronze.material);
+  inriBack.position.set(0, 2.02, 0.095);
+  const inriFace = new Mesh(new PlaneGeometry(0.3, 0.115), inriMat.material);
+  inriFace.position.set(0, 2.02, 0.112);
+
+  // 3. Dignified sculpted matte-bronze/gold corpus
+  const corpus = new Group();
+  corpus.position.set(0, 0, 0.11);
+
+  // Gently tilted head + subtle crown
+  const cHead = new Mesh(new SphereGeometry(0.088, 14, 12), bronze.material);
+  cHead.position.set(0.025, 1.80, 0.02);
+  cHead.rotation.z = -0.26;
+  const crown = new Mesh(new TorusGeometry(0.084, 0.014, 8, 16), bronze.material);
+  crown.position.set(0.035, 1.84, 0.015);
+  crown.rotation.set(Math.PI / 2 - 0.18, 0, -0.26);
+
+  // Torso & shoulders
+  const cTorso = new Mesh(new CylinderGeometry(0.092, 0.068, 0.44, 12), bronze.material);
+  cTorso.position.set(0, 1.50, 0);
+  cTorso.scale.set(1.15, 1, 0.72);
+
+  // Outstretched arms along the crossbar
+  for (const s of [-1, 1] as const) {
+    const upperArm = new Mesh(new CylinderGeometry(0.036, 0.032, 0.56, 10), bronze.material);
+    upperArm.position.set(s * 0.30, 1.70, 0);
+    upperArm.rotation.z = Math.PI / 2 - s * 0.12;
+    const hand = new Mesh(new SphereGeometry(0.036, 8, 6), bronze.material);
+    hand.position.set(s * 0.56, 1.73, 0);
+    corpus.add(upperArm, hand);
+  }
+
+  // Draped cloth (perizonium)
+  const cloth = new Mesh(new CylinderGeometry(0.082, 0.096, 0.22, 12), clothGold.material);
+  cloth.position.set(0, 1.24, 0.008);
+  cloth.scale.set(1.1, 1, 0.85);
+
+  // Legs resting cleanly on the footrest
+  for (const s of [-1, 1] as const) {
+    const leg = new Mesh(new CylinderGeometry(0.038, 0.028, 0.48, 10), bronze.material);
+    leg.position.set(s * 0.032, 0.98, 0.005);
+    leg.rotation.z = -s * 0.06;
+    corpus.add(leg);
+  }
+  corpus.add(cHead, crown, cTorso, cloth);
+
+  crossGroup.add(
+    verticalCore,
+    verticalTrim,
+    horizontalCore,
+    horizontalTrim,
+    footrest,
+    inriBack,
+    inriFace,
+    corpus,
+  );
+  g.add(crossGroup);
+
+  // 4. Two warm stone vigil lanterns flanking the plinth
+  for (const s of [-1, 1] as const) {
+    const lantern = new Group();
+    lantern.position.set(s * 0.78, 0.1, 0.62);
+    const lBase = new Mesh(new CylinderGeometry(0.11, 0.13, 0.22, 8), stoneLight.material);
+    lBase.position.y = 0.11;
+    const flame = new Mesh(new SphereGeometry(0.065, 10, 8), candleGlow.material);
+    flame.position.y = 0.27;
+    const lCap = new Mesh(new ConeGeometry(0.14, 0.12, 8), stoneMid.material);
+    lCap.position.y = 0.38;
+    lantern.add(lBase, flame, lCap);
+    g.add(lantern);
+  }
+
+  // 5. Peaceful ring of white lilies & sky-blue wildflowers around the shrine
+  const flowerCount = 14;
+  for (let i = 0; i < flowerCount; i += 1) {
+    const ang = (i / flowerCount) * Math.PI * 2 + 0.2;
+    // Leave a small clear entrance right in front (+Z)
+    if (Math.sin(ang) > 0.75 && Math.abs(Math.cos(ang)) < 0.45) continue;
+    const r = 1.38 + (i % 2) * 0.24;
+    const fx = Math.cos(ang) * r;
+    const fz = Math.sin(ang) * r;
+    const flower = new Group();
+    flower.position.set(fx, 0.1, fz);
+
+    const stem = new Mesh(new CylinderGeometry(0.014, 0.018, 0.26, 6), stemMat.material);
+    stem.position.y = 0.13;
+    flower.add(stem);
+
+    const petalMat = i % 3 === 0 ? bluePetal.material : whitePetal.material;
+    for (let p = 0; p < 5; p += 1) {
+      const pa = (p / 5) * Math.PI * 2;
+      const petal = new Mesh(new SphereGeometry(0.048, 8, 6), petalMat);
+      petal.position.set(Math.cos(pa) * 0.055, 0.26, Math.sin(pa) * 0.055);
+      petal.scale.set(1.15, 0.45, 0.85);
+      flower.add(petal);
+    }
+    const center = new Mesh(new SphereGeometry(0.036, 8, 6), pollenMat.material);
+    center.position.y = 0.27;
+    flower.add(center);
+    g.add(flower);
+  }
+
+  // 6. Small wooden contemplation bench to the right side
+  const bench = new Group();
+  bench.position.set(1.95, 0, 1.05);
+  bench.rotation.y = -0.62;
+  const seat = new Mesh(new BoxGeometry(1.18, 0.08, 0.42), benchWood.material);
+  seat.position.y = 0.44;
+  seat.castShadow = true;
+  const backrest = new Mesh(new BoxGeometry(1.18, 0.28, 0.06), benchWood.material);
+  backrest.position.set(0, 0.68, -0.18);
+  backrest.rotation.x = -0.12;
+  backrest.castShadow = true;
+  for (const bx of [-0.46, 0.46]) {
+    const legF = new Mesh(new BoxGeometry(0.08, 0.44, 0.08), walnutBevel.material);
+    legF.position.set(bx, 0.22, 0.14);
+    const legB = new Mesh(new BoxGeometry(0.08, 0.72, 0.08), walnutBevel.material);
+    legB.position.set(bx, 0.36, -0.16);
+    bench.add(legF, legB);
+  }
+  bench.add(seat, backrest);
+  g.add(bench);
+
+  return {
+    group: g,
+    inspect: {
+      id: "crucifix",
+      title: "Calvaire de l’île",
+      line: "Un coin calme et fleuri pour souffler un instant. Foi, paix et gratitude au cœur du village.",
+      position: { x, z },
+    },
+  };
+}
+
 export function createEasterEggs(uniforms: RollingUniforms): EasterEggHandles {
   const group = new Group();
   group.name = "easter-eggs";
   const hell = createHelldiversCorner(uniforms);
   const axe = createLeviathanAxe(uniforms);
-  group.add(hell.group, axe.group);
+  const crucifix = createCrucifixShrine(uniforms);
+  group.add(hell.group, axe.group, crucifix.group);
 
   const timeUniform = { value: 0 };
   const flag = hell.flag;
@@ -398,7 +683,7 @@ export function createEasterEggs(uniforms: RollingUniforms): EasterEggHandles {
 
   return {
     group,
-    inspectables: [hell.inspect, axe.inspect],
+    inspectables: [hell.inspect, axe.inspect, crucifix.inspect],
     flag,
     timeUniform,
     update: (time: number) => {

@@ -241,14 +241,15 @@ function fishMesh(def: CritterDef, uniforms: RollingUniforms): Group {
     tipL.position.set(0.05, 0.22, 0.55);
     const tipR = tipL.clone();
     tipR.position.z = -0.55;
-    // Striped headband red/yellow/blue
+    // Striped headband red/yellow/blue wrapping the brow (visible in catch pose).
     for (const [i, col] of (["#d94a4a", "#f0d878", "#3d7ea6"] as const).entries()) {
       const band = createToonStandard(col, uniforms, { flatShading: false });
       const stripe = new Mesh(
-        new BoxGeometry(0.06, 0.05, 0.28),
+        new BoxGeometry(0.055, 0.06, 0.34),
         band.material,
       );
-      stripe.position.set(0.28 + i * 0.05, 0.12, 0);
+      stripe.position.set(0.34 + i * 0.048, 0.14, 0);
+      stripe.rotation.z = -0.15;
       g.add(stripe);
     }
     const fluke = new Mesh(new ConeGeometry(0.18, 0.35, 5), bodyMat.material);

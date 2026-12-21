@@ -212,6 +212,8 @@ const contactShadows = createContactShadows(1 + npcActors.length, rolling);
 scene.add(contactShadows);
 
 let playerBlinkT = 2.5;
+/** When true, tick freezes follow-cam + NPC patrol for evidence stills. */
+let evidenceCamLock = false;
 
 const overlay = mountOverlay(app);
 const input = createInput(canvas);
@@ -769,9 +771,12 @@ function tick(): void {
 
   if (celebrateT > 0) celebrateT -= dt;
   for (const runtime of npcRuntimes) {
-    updateNpcBehaviors(runtime, dt, player.group.position, emoteLayer, overlay.root, {
-      celebrate: celebrateT > 0,
-    });
+    // Freeze NPC patrol during framed evidence stills.
+    if (!evidenceCamLock) {
+      updateNpcBehaviors(runtime, dt, player.group.position, emoteLayer, overlay.root, {
+        celebrate: celebrateT > 0,
+      });
+    }
     // Talking face when player is in dialogue with this NPC.
     if (overlay.isDialogueOpen() && !overlay.isMonumentOpen() && !overlay.isCaptureOpen()) {
       const nearbyTalk = nearestNpc();
@@ -810,32 +815,35 @@ function tick(): void {
       : overlay.isDialogueOpen()
         ? 1.25
         : 1.05;
-  let camTarget: Vector3;
-  if (catchShowcase) {
-    const yaw = catchShowcase.faceYaw;
-    const dist = 2.6;
-    camTarget = new Vector3(
-      player.group.position.x + Math.sin(yaw) * dist,
-      1.55,
-      player.group.position.z + Math.cos(yaw) * dist,
-    );
-    if (camera.view !== null) camera.clearViewOffset();
-    // Hard-snap during catch so evidence shots never lag behind the pose.
-    camera.position.copy(camTarget);
-  } else {
-    if (camera.view !== null) camera.clearViewOffset();
-    camTarget = new Vector3(
-      player.group.position.x + CAM_OFFSET.x * camZoom,
-      CAM_OFFSET.y * (0.88 + camZoom * 0.12),
-      player.group.position.z + CAM_OFFSET.z * camZoom,
-    );
+  // Evidence stills (village / axe / helldivers) freeze the framed camera.
+  if (!evidenceCamLock) {
+    let camTarget: Vector3;
+    if (catchShowcase) {
+      const yaw = catchShowcase.faceYaw;
+      const dist = 2.6;
+      camTarget = new Vector3(
+        player.group.position.x + Math.sin(yaw) * dist,
+        1.55,
+        player.group.position.z + Math.cos(yaw) * dist,
+      );
+      if (camera.view !== null) camera.clearViewOffset();
+      // Hard-snap during catch so evidence shots never lag behind the pose.
+      camera.position.copy(camTarget);
+    } else {
+      if (camera.view !== null) camera.clearViewOffset();
+      camTarget = new Vector3(
+        player.group.position.x + CAM_OFFSET.x * camZoom,
+        CAM_OFFSET.y * (0.88 + camZoom * 0.12),
+        player.group.position.z + CAM_OFFSET.z * camZoom,
+      );
+    }
+    if (reducedMotion) {
+      camera.position.copy(camTarget);
+    } else {
+      camera.position.lerp(camTarget, 1 - Math.exp(-dt * 5.2));
+    }
+    camera.lookAt(player.group.position.x, lookY, player.group.position.z);
   }
-  if (reducedMotion) {
-    camera.position.copy(camTarget);
-  } else {
-    camera.position.lerp(camTarget, 1 - Math.exp(-dt * 5.2));
-  }
-  camera.lookAt(player.group.position.x, lookY, player.group.position.z);
 
   sun.target.position.copy(player.group.position);
   sun.position.set(
@@ -890,7 +898,7 @@ function faceFish(actor: CritterActor): void {
   player.group.rotation.y = Math.atan2(dx, dz);
 }
 
-// Evidence / screenshot helpers: ?evidence=village|catch|dialogue|work
+// Evidence / screenshot helpers: ?evidence=village|catch|dialogue|work|axe|helldivers
 const evidence = new URLSearchParams(window.location.search).get("evidence");
 if (evidence === "catch") {
   overlay.setTool(2);
@@ -908,11 +916,12 @@ if (evidence === "catch") {
 } else if (evidence === "axe") {
   const axe = easterEggs.inspectables.find((e) => e.id === "leviathan");
   if (axe) {
-    player.group.position.set(axe.position.x + 1.8, 0, axe.position.z + 2.6);
-    player.group.rotation.y = -2.4;
-    // Close 3/4 on the axe planted in the trunk (+Z face).
-    camera.position.set(axe.position.x + 0.4, 1.85, axe.position.z + 3.4);
-    camera.lookAt(axe.position.x + 0.2, 1.5, axe.position.z + 0.5);
+    evidenceCamLock = true;
+    player.group.position.set(axe.position.x + 2.4, 0, axe.position.z + 3.4);
+    player.group.rotation.y = -2.5;
+    // Elevated 3/4 on the axe — avoid foliage / rolling-world ground fill.
+    camera.position.set(axe.position.x + 1.1, 2.35, axe.position.z + 3.6);
+    camera.lookAt(axe.position.x + 0.15, 1.45, axe.position.z + 0.45);
     window.setTimeout(
       () => overlay.openInspect(axe.title, axe.line),
       350,
@@ -921,10 +930,12 @@ if (evidence === "catch") {
 } else if (evidence === "helldivers") {
   const flag = easterEggs.inspectables.find((e) => e.id === "helldivers");
   if (flag) {
-    player.group.position.set(flag.position.x + 1.2, 0, flag.position.z + 2.8);
-    player.group.rotation.y = Math.PI + 0.3;
-    camera.position.set(flag.position.x + 2.4, 2.3, flag.position.z + 3.8);
-    camera.lookAt(flag.position.x + 0.4, 1.9, flag.position.z);
+    evidenceCamLock = true;
+    player.group.position.set(flag.position.x + 1.6, 0, flag.position.z + 3.2);
+    player.group.rotation.y = Math.PI + 0.2;
+    // Pull back so flag + « Douce Liberté » sign stay clear of fir canopy.
+    camera.position.set(flag.position.x + 2.8, 2.9, flag.position.z + 5.0);
+    camera.lookAt(flag.position.x + 0.35, 1.95, flag.position.z);
     window.setTimeout(
       () => overlay.openInspect(flag.title, flag.line),
       400,
@@ -939,15 +950,29 @@ if (evidence === "catch") {
     suite?.click();
   }, 500);
 } else if (evidence === "village") {
-  // Face Litchi (cowboy hat) + nearby houses.
-  const lichii = NPCS.find((n) => n.id === "lichii");
-  if (lichii) {
-    player.group.position.set(lichii.position.x + 1.6, 0, lichii.position.z + 2.4);
-    player.group.rotation.y = -0.55;
-  } else {
-    player.group.position.set(1.2, 0, 8.2);
-    player.group.rotation.y = -0.35;
+  // Plaza still from the SE — avoid clipping Nathan’s house (+Z).
+  evidenceCamLock = true;
+  const stage = { x: 0, z: 0 };
+  player.group.position.set(stage.x - 1.05, 0, stage.z + 0.85);
+  player.group.rotation.y = 0.75;
+  const lichiiRuntime = npcRuntimes.find((r) => r.npc.id === "lichii");
+  if (lichiiRuntime) {
+    lichiiRuntime.actor.group.position.set(stage.x + 0.7, 0, stage.z + 0.15);
+    lichiiRuntime.actor.group.rotation.y = -0.55;
+    lichiiRuntime.noticed = true;
+    lichiiRuntime.called = true;
+    lichiiRuntime.actor.setFace("smile");
   }
+  const nathanRuntime = npcRuntimes.find((r) => r.npc.id === "nathan");
+  if (nathanRuntime) {
+    nathanRuntime.actor.group.position.set(stage.x + 1.75, 0, stage.z - 0.45);
+    nathanRuntime.actor.group.rotation.y = -1.0;
+    nathanRuntime.noticed = true;
+    nathanRuntime.called = true;
+  }
+  // Camera south-east of plaza, looking north toward sanctuary houses.
+  camera.position.set(stage.x + 3.6, 2.75, stage.z + 4.1);
+  camera.lookAt(stage.x + 0.25, 1.3, stage.z - 0.2);
 }
 
 // Evidence helper — keep catch pose timing readable for screenshots.

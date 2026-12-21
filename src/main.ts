@@ -973,10 +973,10 @@ if (evidence === "catch") {
   const shrine = easterEggs.inspectables.find((e) => e.id === "crucifix");
   if (shrine) {
     evidenceCamLock = true;
-    player.group.position.set(shrine.position.x - 1.65, 0, shrine.position.z + 2.35);
-    player.group.rotation.y = 2.45;
-    camera.position.set(shrine.position.x + 1.05, 2.15, shrine.position.z + 4.55);
-    camera.lookAt(shrine.position.x + 0.25, 1.62, shrine.position.z + 0.1);
+    player.group.position.set(shrine.position.x - 1.35, 0, shrine.position.z + 1.85);
+    player.group.rotation.y = 2.55;
+    camera.position.set(shrine.position.x - 2.35, 1.85, shrine.position.z + 3.45);
+    camera.lookAt(shrine.position.x + 0.15, 0.72, shrine.position.z - 0.05);
     window.setTimeout(
       () => overlay.openInspect(shrine.title, shrine.line),
       350,

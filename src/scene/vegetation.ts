@@ -168,7 +168,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
     if (occupy(x, z)) continue;
     if (Math.hypot(x - -11.5, z - -17.2) < 5.8) continue;
     if (Math.hypot(x - 12.5, z - -3.5) < 4.6) continue;
-    if (Math.hypot(x - -13.6, z - -2.8) < 4.8) continue;
+    if (Math.hypot(x - 16.4, z - 9.6) < 4.4) continue;
     const kind: "broad" | "fir" = rand() > 0.78 ? "fir" : "broad";
     const tree: TreeSpec = {
       x,

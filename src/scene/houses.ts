@@ -4,10 +4,13 @@ import {
   CylinderGeometry,
   Group,
   Mesh,
+  type MeshDepthMaterial,
+  type MeshStandardMaterial,
   SphereGeometry,
 } from "three";
 import type { NpcDefinition } from "../data/npcs";
 import { HOME_PADS } from "./layout";
+import { mergeMeshesByMaterial } from "./mergeStaticMeshes";
 import { createToonStandard } from "./materials";
 import type { RollingUniforms } from "./rollingWorld";
 
@@ -73,6 +76,17 @@ function smokePuff(uniforms: RollingUniforms, y: number): Mesh {
   return mesh;
 }
 
+function pushMerged(
+  group: Group,
+  parts: Mesh[],
+  material: MeshStandardMaterial,
+  depth: MeshDepthMaterial,
+): void {
+  if (parts.length === 0) return;
+  const merged = mergeMeshesByMaterial(parts, material, depth);
+  if (merged) group.add(merged);
+}
+
 export function createHouse(
   npc: NpcDefinition,
   uniforms: RollingUniforms,
@@ -94,22 +108,31 @@ export function createHouse(
   });
   const garden = createToonStandard(theme.garden, uniforms);
 
+  const wallParts: Mesh[] = [];
+  const roofParts: Mesh[] = [];
+  const trimParts: Mesh[] = [];
+  const accentParts: Mesh[] = [];
+  const woodParts: Mesh[] = [];
+  const glassParts: Mesh[] = [];
+  const gardenParts: Mesh[] = [];
+
   const base = new Mesh(new BoxGeometry(2.6, 1.55, 2.2), wall.material);
   base.position.y = 0.78;
   base.castShadow = true;
   base.receiveShadow = true;
-  base.customDepthMaterial = wall.depth;
+  wallParts.push(base);
 
   const roofMesh = new Mesh(new ConeGeometry(2.05, 1.15, 4), roof.material);
   roofMesh.position.y = 2.15;
   roofMesh.rotation.y = Math.PI / 4;
   roofMesh.castShadow = true;
-  roofMesh.customDepthMaterial = roof.depth;
+  roofParts.push(roofMesh);
 
   const chimney = new Mesh(new BoxGeometry(0.32, 0.7, 0.32), trim.material);
   chimney.position.set(0.7, 2.35, -0.35);
   chimney.castShadow = true;
-  chimney.customDepthMaterial = trim.depth;
+  trimParts.push(chimney);
+
   const smokeA = smokePuff(uniforms, 2.85);
   smokeA.position.set(0.7, 2.85, -0.35);
   const smokeB = smokePuff(uniforms, 3.15);
@@ -118,71 +141,63 @@ export function createHouse(
 
   const door = new Mesh(new BoxGeometry(0.55, 0.85, 0.08), wood.material);
   door.position.set(0, 0.55, 1.14);
-  door.customDepthMaterial = wood.depth;
+  woodParts.push(door);
+
   const wreath = new Mesh(new SphereGeometry(0.12, 8, 6), accent.material);
   wreath.position.set(0, 0.85, 1.2);
   wreath.scale.set(1, 1, 0.35);
+  accentParts.push(wreath);
 
   const windowL = new Mesh(new BoxGeometry(0.42, 0.42, 0.06), glass.material);
   windowL.position.set(-0.75, 0.95, 1.12);
-  windowL.customDepthMaterial = glass.depth;
+  glassParts.push(windowL);
   const windowR = windowL.clone();
   windowR.position.x = 0.75;
+  glassParts.push(windowR);
 
   const porch = new Mesh(new BoxGeometry(1.4, 0.12, 0.7), wood.material);
   porch.position.set(0, 0.08, 1.4);
   porch.receiveShadow = true;
-  porch.customDepthMaterial = wood.depth;
+  woodParts.push(porch);
 
-  const mailbox = new Group();
-  mailbox.position.set(1.35, 0, 1.5);
   const post = new Mesh(new CylinderGeometry(0.05, 0.05, 0.7, 6), wood.material);
-  post.position.y = 0.35;
-  post.customDepthMaterial = wood.depth;
+  post.position.set(1.35, 0.35, 1.5);
+  woodParts.push(post);
   const box = new Mesh(new BoxGeometry(0.28, 0.18, 0.18), trim.material);
-  box.position.y = 0.72;
-  box.customDepthMaterial = trim.depth;
-  mailbox.add(post, box);
+  box.position.set(1.35, 0.72, 1.5);
+  trimParts.push(box);
 
-  // Tiny fence arc in front.
   for (let i = 0; i < 5; i += 1) {
     const stake = new Mesh(new BoxGeometry(0.08, 0.45, 0.08), wood.material);
     stake.position.set(-1.1 + i * 0.55, 0.22, 1.95);
-    stake.customDepthMaterial = wood.depth;
-    group.add(stake);
+    woodParts.push(stake);
   }
 
-  // 2–3 garden props.
   const bushA = new Mesh(new SphereGeometry(0.28, 7, 6), garden.material);
   bushA.position.set(-1.35, 0.28, 0.9);
-  bushA.customDepthMaterial = garden.depth;
+  gardenParts.push(bushA);
   const bushB = bushA.clone();
   bushB.position.set(1.35, 0.28, 0.7);
+  gardenParts.push(bushB);
+
   const pot = new Mesh(new CylinderGeometry(0.14, 0.18, 0.22, 8), trim.material);
   pot.position.set(-0.9, 0.12, 1.55);
-  pot.customDepthMaterial = trim.depth;
+  trimParts.push(pot);
+
   const bloom = new Mesh(new SphereGeometry(0.14, 6, 5), accent.material);
   bloom.position.set(-0.9, 0.32, 1.55);
+  accentParts.push(bloom);
 
-  group.add(
-    base,
-    roofMesh,
-    chimney,
-    smokeA,
-    smokeB,
-    door,
-    wreath,
-    windowL,
-    windowR,
-    porch,
-    mailbox,
-    bushA,
-    bushB,
-    pot,
-    bloom,
-  );
+  pushMerged(group, wallParts, wall.material, wall.depth);
+  pushMerged(group, roofParts, roof.material, roof.depth);
+  pushMerged(group, trimParts, trim.material, trim.depth);
+  pushMerged(group, accentParts, accent.material, accent.depth);
+  pushMerged(group, woodParts, wood.material, wood.depth);
+  pushMerged(group, glassParts, glass.material, glass.depth);
+  pushMerged(group, gardenParts, garden.material, garden.depth);
 
-  // Gentle smoke drift via userData for main tick.
+  group.add(smokeA, smokeB);
+
   group.userData.smoke = [smokeA, smokeB];
   return group;
 }

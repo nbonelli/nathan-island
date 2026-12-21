@@ -9,6 +9,7 @@ import {
 } from "three";
 import { MONUMENTS, type MonumentDef, type MonumentId } from "../data/monuments";
 import { SANCTUARY } from "./layout";
+import { mergeMeshesByMaterial } from "./mergeStaticMeshes";
 import { createToonStandard } from "./materials";
 import type { RollingUniforms } from "./rollingWorld";
 
@@ -19,23 +20,26 @@ export type MonumentActor = {
   halo: Mesh;
 };
 
-function stoneStack(uniforms: RollingUniforms): Group {
-  const g = new Group();
+function stoneStack(uniforms: RollingUniforms): Mesh {
   const rock = createToonStandard("#b8a890", uniforms, { roughness: 0.92 });
   const steps = [
     { y: 0.12, s: [1.6, 0.24, 1.6] as const },
     { y: 0.36, s: [1.25, 0.24, 1.25] as const },
     { y: 0.58, s: [0.95, 0.2, 0.95] as const },
   ];
+  const parts: Mesh[] = [];
   for (const step of steps) {
     const mesh = new Mesh(new BoxGeometry(...step.s), rock.material);
     mesh.position.y = step.y;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.customDepthMaterial = rock.depth;
-    g.add(mesh);
+    parts.push(mesh);
   }
-  return g;
+  return (
+    mergeMeshesByMaterial(parts, rock.material, rock.depth) ??
+    parts[0] ??
+    new Mesh(new BoxGeometry(1, 1, 1), rock.material)
+  );
 }
 
 function emblemFor(id: MonumentId, accent: string, uniforms: RollingUniforms): Group {

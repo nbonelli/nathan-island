@@ -16,6 +16,7 @@ import {
   POND,
   PLAZA,
 } from "./layout";
+import { mergeMeshesByMaterial } from "./mergeStaticMeshes";
 import { createToonStandard } from "./materials";
 import type { RollingUniforms } from "./rollingWorld";
 import { createSkyDome, type SkyHandles } from "./sky";
@@ -88,27 +89,54 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.45, 0.72, 0.38), clover * 0.35);
   return painted;
 }
 
-function addPathRibbon(
-  group: Group,
-  uniforms: RollingUniforms,
+function pathRibbonPart(
   a: { x: number; z: number },
   b: { x: number; z: number },
   width: number,
-): void {
+): Mesh | null {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   const len = Math.hypot(dx, dz);
-  if (len < 0.2) return;
-  const dirt = createToonStandard("#c4a06a", uniforms, { roughness: 0.94 });
-  const stone = createToonStandard("#d2c2a0", uniforms, { roughness: 0.9 });
-  const mat = Math.hypot(a.x, a.z) < 6 ? stone : dirt;
-  const mesh = new Mesh(new BoxGeometry(width, 0.05, len), mat.material);
+  if (len < 0.2) return null;
+  const mesh = new Mesh(new BoxGeometry(width, 0.05, len));
   mesh.position.set((a.x + b.x) / 2, 0.028, (a.z + b.z) / 2);
   mesh.rotation.y = Math.atan2(dx, dz);
   mesh.receiveShadow = true;
   mesh.castShadow = false;
-  mesh.customDepthMaterial = mat.depth;
-  group.add(mesh);
+  return mesh;
+}
+
+function addMergedPathRibbons(
+  group: Group,
+  uniforms: RollingUniforms,
+  width: number,
+): void {
+  const dirt = createToonStandard("#c4a06a", uniforms, { roughness: 0.94 });
+  const stone = createToonStandard("#d2c2a0", uniforms, { roughness: 0.9 });
+  const dirtParts: Mesh[] = [];
+  const stoneParts: Mesh[] = [];
+
+  for (const [ia, ib] of PATH_EDGES) {
+    const a = PATH_NODES[ia];
+    const b = PATH_NODES[ib];
+    if (!a || !b) continue;
+    const part = pathRibbonPart(a, b, width);
+    if (!part) continue;
+    if (Math.hypot(a.x, a.z) < 6) {
+      stoneParts.push(part);
+    } else {
+      dirtParts.push(part);
+    }
+  }
+
+  const dirtMerged = mergeMeshesByMaterial(dirtParts, dirt.material, dirt.depth);
+  if (dirtMerged) group.add(dirtMerged);
+  const stoneMerged = mergeMeshesByMaterial(
+    stoneParts,
+    stone.material,
+    stone.depth,
+  );
+  if (stoneMerged) group.add(stoneMerged);
 }
 
 function createDock(uniforms: RollingUniforms): Group {
@@ -123,18 +151,21 @@ function createDock(uniforms: RollingUniforms): Group {
   plank.castShadow = true;
   plank.customDepthMaterial = wood.depth;
 
+  const darkParts: Mesh[] = [];
   for (let i = 0; i < 3; i += 1) {
     const post = new Mesh(new CylinderGeometry(0.08, 0.1, 0.7, 6), dark.material);
     post.position.set(-0.9 + i * 0.9, -0.15, 1.7);
     post.castShadow = true;
-    post.customDepthMaterial = dark.depth;
-    group.add(post);
+    darkParts.push(post);
   }
 
   const rail = new Mesh(new BoxGeometry(2.2, 0.08, 0.08), dark.material);
   rail.position.set(0, 0.42, 1.9);
-  rail.customDepthMaterial = dark.depth;
-  group.add(plank, rail);
+  darkParts.push(rail);
+
+  const darkMerged = mergeMeshesByMaterial(darkParts, dark.material, dark.depth);
+  group.add(plank);
+  if (darkMerged) group.add(darkMerged);
   return group;
 }
 
@@ -220,23 +251,23 @@ export function createIsland(uniforms: RollingUniforms): IslandHandles {
 
   const sky = createSkyDome();
 
-  for (const [ia, ib] of PATH_EDGES) {
-    const a = PATH_NODES[ia];
-    const b = PATH_NODES[ib];
-    if (!a || !b) continue;
-    addPathRibbon(group, uniforms, a, b, 1.15);
-  }
+  addMergedPathRibbons(group, uniforms, 1.15);
 
-  // Soft stepping stones around plaza.
   const stone = createToonStandard("#d8c9a6", uniforms, { roughness: 0.86 });
+  const plazaStones: Mesh[] = [];
   for (let i = 0; i < 10; i += 1) {
     const a = (i / 10) * Math.PI * 2;
     const s = new Mesh(new CylinderGeometry(0.28, 0.32, 0.08, 6), stone.material);
     s.position.set(Math.cos(a) * 4.6, 0.04, Math.sin(a) * 4.6);
     s.receiveShadow = true;
-    s.customDepthMaterial = stone.depth;
-    group.add(s);
+    plazaStones.push(s);
   }
+  const stonesMerged = mergeMeshesByMaterial(
+    plazaStones,
+    stone.material,
+    stone.depth,
+  );
+  if (stonesMerged) group.add(stonesMerged);
 
   const dock = createDock(uniforms);
 

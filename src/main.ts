@@ -39,6 +39,7 @@ import {
   createContactShadows,
   updateContactShadows,
 } from "./scene/contactShadows";
+import { createVillageHouses, updateHouseSmoke } from "./scene/houses";
 import { createIsland } from "./scene/island";
 import { HOME_PADS } from "./scene/layout";
 import {
@@ -92,7 +93,8 @@ rolling.uCurvature.value = CURVATURE;
 
 const island = createIsland(rolling);
 const vegetation = createVegetation(rolling);
-scene.add(island.group, vegetation.group);
+const houses = createVillageHouses(NPCS, rolling);
+scene.add(island.group, vegetation.group, houses);
 
 const player = createVillager({ shirt: "#d9844a", accent: "#5a3b28" }, rolling);
 player.group.position.set(0, 0, 8);
@@ -350,6 +352,7 @@ function tick(): void {
   for (const u of island.timeUniforms) {
     u.value = elapsed;
   }
+  updateHouseSmoke(houses, elapsed);
 
   renderer.render(scene, camera);
 

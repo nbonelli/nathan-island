@@ -40,7 +40,7 @@ export const NPCS: NpcDefinition[] = [
     topic: "Theodo FinTech · CCAR-F",
     accent: "#e8b86d",
     shirt: "#3d7ea6",
-    position: { x: 0, z: 2.4 },
+    position: { x: 0, z: 4.4 },
     lines: [
       "Bienvenue sur l’île ! Je suis Nathan Bonelli, software engineer chez Theodo FinTech.",
       "Je suis certifié Claude Certified Architect – Foundations (CCAR-F).",
@@ -58,7 +58,7 @@ export const NPCS: NpcDefinition[] = [
     topic: "Où va mon argent",
     accent: "#d9784a",
     shirt: "#c45c3e",
-    position: { x: -8.5, z: 3.2 },
+    position: { x: -9.2, z: 1.4 },
     lines: [
       "Où va mon argent est un explorateur des dépenses publiques françaises.",
       "Chaque chiffre porte son année, sa source et un badge de fiabilité. Un simulateur « Mon argent » est en préparation.",
@@ -78,7 +78,7 @@ export const NPCS: NpcDefinition[] = [
     topic: "do-the-git-thing",
     accent: "#6b8f3c",
     shirt: "#4f7a3a",
-    position: { x: 8.2, z: 2.6 },
+    position: { x: 9.0, z: 1.0 },
     lines: [
       "do-the-git-thing est le skill de Nathan pour les agents de code.",
       "On détecte, on découpe, on traduit le flou dans les mots du métier, puis on prouve la plus petite boucle qui tourne.",
@@ -98,7 +98,7 @@ export const NPCS: NpcDefinition[] = [
     topic: "GeoPrice",
     accent: "#3d9ad1",
     shirt: "#2f7eae",
-    position: { x: -6.4, z: -6.8 },
+    position: { x: -7.2, z: -8.6 },
     lines: [
       "GeoPrice est une extension Chrome : sur une fiche Booking.com, elle compare le prix d’un hôtel selon le pays.",
       "Même chambre, mêmes dates, parfois un écart de 10 à 25 %. Plus besoin de jongler avec un VPN juste pour repérer.",
@@ -113,7 +113,7 @@ export const NPCS: NpcDefinition[] = [
     topic: "VetoLib",
     accent: "#d46a8a",
     shirt: "#b85a78",
-    position: { x: 6.8, z: -6.4 },
+    position: { x: 7.4, z: -8.2 },
     lines: [
       "VetoLib fait partie des projets publics de Nathan présentés sur cette île.",
       "Passe au Quick Portfolio pour les liens, ou demande à Nathan sur la place si tu veux le contexte.",
@@ -127,7 +127,7 @@ export const NPCS: NpcDefinition[] = [
     topic: "Lichii · Vulkan",
     accent: "#c94b4b",
     shirt: "#8e3a3a",
-    position: { x: 0.4, z: -9.2 },
+    position: { x: 3.6, z: -12.4 },
     lines: [
       "Lichii est un émulateur expérimental open source, écrit en C++.",
       "Nathan y contribue côté rendu Vulkan et C++ : compatibilité, corrections de renderer, travail bas niveau.",

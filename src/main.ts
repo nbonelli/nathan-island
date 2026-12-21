@@ -53,19 +53,19 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = SRGBColorSpace;
 renderer.toneMapping = ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFSoftShadowMap;
 
 const scene = new Scene();
-scene.background = new Color("#9fd4ee");
-scene.fog = new Fog("#f3d7a8", 42, 95);
+scene.background = new Color("#8ec8ea");
+scene.fog = new Fog("#f0d2a4", 48, 105);
 
 const camera = new PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 180);
 camera.position.set(CAM_OFFSET.x, CAM_OFFSET.y, CAM_OFFSET.z);
 
-const hemi = new HemisphereLight("#ffe6b8", "#7ea35a", 1.05);
-const sun = new DirectionalLight("#fff1d0", 1.55);
+const hemi = new HemisphereLight("#ffe2b0", "#6f9a4a", 1.12);
+const sun = new DirectionalLight("#fff0c8", 1.62);
 sun.position.set(18, 26, 12);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
@@ -76,7 +76,8 @@ sun.shadow.camera.right = SHADOW_EXTENT;
 sun.shadow.camera.top = SHADOW_EXTENT;
 sun.shadow.camera.bottom = -SHADOW_EXTENT;
 sun.shadow.bias = -0.0008;
-scene.add(hemi, sun, sun.target, new AmbientLight("#fff4dc", 0.18));
+sun.shadow.normalBias = 0.03;
+scene.add(hemi, sun, sun.target, new AmbientLight("#fff1d6", 0.22));
 
 const rolling = createRollingUniforms();
 rolling.uCurvature.value = CURVATURE;
@@ -290,6 +291,11 @@ function tick(): void {
       lift: 0,
     })),
   ]);
+
+  const elapsed = clock.elapsedTime;
+  for (const u of island.timeUniforms) {
+    u.value = elapsed;
+  }
 
   renderer.render(scene, camera);
 

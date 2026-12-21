@@ -74,6 +74,10 @@ import {
   createWorldBobber,
   updateFishingLine,
 } from "./scene/tools";
+import {
+  createEasterEggs,
+  nearestEasterInspect,
+} from "./scene/easterEggs";
 import { createVegetation, updateDistanceCulling } from "./scene/vegetation";
 import { mountOverlay } from "./ui/overlay";
 
@@ -131,6 +135,7 @@ const collisionWorld = buildVillageColliders(
   vegetation.rockColliders,
 );
 const ambiance = createAmbiance(rolling);
+const easterEggs = createEasterEggs(rolling);
 scene.add(
   island.group,
   vegetation.group,
@@ -138,6 +143,7 @@ scene.add(
   sanctuary.group,
   critters.group,
   ambiance.group,
+  easterEggs.group,
 );
 for (const bench of benches) scene.add(bench.group);
 
@@ -446,6 +452,11 @@ function tick(): void {
   const nearby = nearestNpc();
   const nearbyBench = nearestBench();
   const nearbyTree = nearestFruitTree();
+  const nearbyEaster = nearestEasterInspect(
+    easterEggs.inspectables,
+    player.group.position.x,
+    player.group.position.z,
+  );
   const tool = overlay.getTool();
   const bug = nearestBug(
     critters.actors,
@@ -465,6 +476,8 @@ function tick(): void {
       overlay.setPrompt(`Parler à ${nearby.name}  ·  E`);
     } else if (nearbyMonument) {
       overlay.setPrompt(`Inspecter ${nearbyMonument.title}  ·  E`);
+    } else if (nearbyEaster) {
+      overlay.setPrompt(`Inspecter ${nearbyEaster.title}  ·  E`);
     } else if (tool === 1 && bug) {
       overlay.setPrompt(`Attraper ${bug.def.name}  ·  E`);
     } else if (tool === 2 && fish && !fishSession) {
@@ -531,6 +544,8 @@ function tick(): void {
       overlay.openDialogue(nearby);
     } else if (nearbyMonument) {
       overlay.openMonument(nearbyMonument);
+    } else if (nearbyEaster) {
+      overlay.openInspect(nearbyEaster.title, nearbyEaster.line);
     } else if (sitting) {
       sitting = false;
       player.group.position.y = 0;
@@ -774,6 +789,7 @@ function tick(): void {
   }
 
   ambiance.update(clock.elapsedTime, dt);
+  easterEggs.update(clock.elapsedTime);
 
   const wantZoom =
     catchShowcase || overlay.isCaptureOpen()
@@ -875,14 +891,35 @@ const evidence = new URLSearchParams(window.location.search).get("evidence");
 if (evidence === "catch") {
   overlay.setTool(2);
   syncTools(2);
-  const fishActor = critters.actors.find((a) => a.def.kind === "fish" && !a.caught);
+  const fishActor =
+    critters.actors.find((a) => a.def.id === "windfish" && !a.caught) ??
+    critters.actors.find((a) => a.def.kind === "fish" && !a.caught);
   if (fishActor) {
     player.group.position.set(DOCK.x, 0, DOCK.z - 0.8);
     player.group.rotation.y = Math.PI;
-    // Snap follow-cam in front of the pose immediately (no lerp lag for shots).
-    camera.position.set(DOCK.x, 1.75, DOCK.z - 0.8 - 3.0);
-    camera.lookAt(DOCK.x, 2.05, DOCK.z - 0.8);
+    camera.position.set(DOCK.x, 1.55, DOCK.z - 0.8 - 2.6);
+    camera.lookAt(DOCK.x, 1.7, DOCK.z - 0.8);
     window.setTimeout(() => startCatchShowcase(fishActor), 200);
+  }
+} else if (evidence === "axe") {
+  const axe = easterEggs.inspectables.find((e) => e.id === "leviathan");
+  if (axe) {
+    player.group.position.set(axe.position.x + 2.2, 0, axe.position.z + 2.4);
+    player.group.rotation.y = -0.7;
+    camera.position.set(axe.position.x + 3.5, 2.4, axe.position.z + 4.2);
+    camera.lookAt(axe.position.x, 1.4, axe.position.z);
+  }
+} else if (evidence === "helldivers") {
+  const flag = easterEggs.inspectables.find((e) => e.id === "helldivers");
+  if (flag) {
+    player.group.position.set(flag.position.x + 2.0, 0, flag.position.z + 2.2);
+    player.group.rotation.y = -0.6;
+    camera.position.set(flag.position.x + 3.2, 2.6, flag.position.z + 4.0);
+    camera.lookAt(flag.position.x, 1.8, flag.position.z);
+    window.setTimeout(
+      () => overlay.openInspect(flag.title, flag.line),
+      400,
+    );
   }
 } else if (evidence === "dialogue" || evidence === "work") {
   const workNpc = NPCS.find((n) => n.id === "work") ?? NPCS[0]!;
@@ -893,8 +930,15 @@ if (evidence === "catch") {
     suite?.click();
   }, 500);
 } else if (evidence === "village") {
-  player.group.position.set(1.2, 0, 8.2);
-  player.group.rotation.y = -0.35;
+  // Face Litchi (cowboy hat) + nearby houses.
+  const lichii = NPCS.find((n) => n.id === "lichii");
+  if (lichii) {
+    player.group.position.set(lichii.position.x + 1.6, 0, lichii.position.z + 2.4);
+    player.group.rotation.y = -0.55;
+  } else {
+    player.group.position.set(1.2, 0, 8.2);
+    player.group.rotation.y = -0.35;
+  }
 }
 
 // Evidence helper — keep catch pose timing readable for screenshots.

@@ -62,8 +62,9 @@ Marcher (WASD / flèches / clic-sol) → s’approcher d’un villageois ou d’
 | `E` mains libres près d’un arbre fruitier | Secouer → fruit au sol. |
 | `E` près d’un banc | S’asseoir / se lever. |
 | `R` / bouton Émotes | Roue Saluer / Joie / Applaudir / Réfléchir. |
-| Encyclopédie | Carnet `X/10` captures + anecdotes. |
-| Quick Portfolio | Tiroir HTML avec le roster public. |
+| Encyclopédie | Carnet `X/N` captures + anecdotes (incl. easter eggs). |
+| Quick Portfolio | Tiroir HTML avec le roster public (EPITA · Theodo · CCAR-F). |
+| Easter inspect | `E` près du drapeau Helldivers (« Douce Liberté ») ou de la Hache Léviathan. |
 | `C` | Active / coupe la courbure d’horizon. |
 
 ## Budgets

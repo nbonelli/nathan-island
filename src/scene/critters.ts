@@ -134,6 +134,54 @@ function bugMesh(def: CritterDef, uniforms: RollingUniforms): Group {
     }
     g.add(shell, head);
     parts.push(shell);
+  } else if (def.id === "cricket") {
+    // Restless Cricket — segmented prairie body, Z hind legs, fine antennae.
+    const head = new Mesh(new SphereGeometry(0.07, 8, 6), bodyMat.material);
+    head.position.set(0.16, 0.04, 0);
+    const thorax = new Mesh(new SphereGeometry(0.09, 8, 6), bodyMat.material);
+    thorax.scale.set(1.1, 0.75, 0.85);
+    const abdomen = new Mesh(
+      new CylinderGeometry(0.05, 0.08, 0.22, 8),
+      bodyMat.material,
+    );
+    abdomen.rotation.z = Math.PI / 2;
+    abdomen.position.set(-0.12, 0.02, 0);
+    const wingSoft = createToonStandard("#8fd46a", uniforms, {
+      flatShading: false,
+    });
+    wingSoft.material.transparent = true;
+    wingSoft.material.opacity = 0.75;
+    const wingL = new Mesh(new BoxGeometry(0.2, 0.015, 0.1), wingSoft.material);
+    wingL.position.set(-0.02, 0.08, 0.06);
+    const wingR = wingL.clone();
+    wingR.position.z = -0.06;
+    for (const s of [-1, 1]) {
+      const ant = new Mesh(
+        new CylinderGeometry(0.006, 0.006, 0.22, 4),
+        dark.material,
+      );
+      ant.position.set(0.22, 0.12, s * 0.04);
+      ant.rotation.z = -1.0;
+      g.add(ant);
+      // Z-folded hind legs
+      const thigh = new Mesh(
+        new CylinderGeometry(0.018, 0.022, 0.14, 5),
+        bodyMat.material,
+      );
+      thigh.position.set(-0.02, -0.02, s * 0.1);
+      thigh.rotation.set(s * 0.5, 0, s * 1.1);
+      const shin = new Mesh(
+        new CylinderGeometry(0.012, 0.016, 0.16, 5),
+        bodyMat.material,
+      );
+      shin.position.set(-0.12, -0.08, s * 0.14);
+      shin.rotation.set(s * 0.2, 0, s * -0.9);
+      g.add(thigh, shin);
+      parts.push(thigh, shin);
+    }
+    g.add(head, thorax, abdomen, wingL, wingR);
+    g.userData.wings = [wingL, wingR];
+    parts.push(wingL, wingR);
   } else {
     // Firefly.
     const body = new Mesh(new SphereGeometry(0.09, 8, 6), bodyMat.material);
@@ -169,7 +217,51 @@ function fishMesh(def: CritterDef, uniforms: RollingUniforms): Group {
   const pupil = createToonStandard("#1a1a1a", uniforms, { flatShading: false });
   const parts: Mesh[] = [];
 
-  if (def.id === "manta") {
+  if (def.id === "windfish") {
+    // Wind Fish — blue-grey whale, pale belly, white/gold wings, striped headband.
+    const body = new Mesh(new SphereGeometry(0.28, 14, 10), bodyMat.material);
+    body.scale.set(1.5, 0.85, 1.0);
+    const under = new Mesh(new SphereGeometry(0.22, 12, 8), belly.material);
+    under.scale.set(1.35, 0.55, 0.85);
+    under.position.y = -0.08;
+    const head = new Mesh(new SphereGeometry(0.16, 10, 8), bodyMat.material);
+    head.position.set(0.32, 0.04, 0);
+    const wingMat = createToonStandard("#f5f0e6", uniforms, {
+      flatShading: false,
+    });
+    const gold = createToonStandard("#e8c86a", uniforms, { flatShading: false });
+    const wingL = new Mesh(new ConeGeometry(0.22, 0.7, 5), wingMat.material);
+    wingL.rotation.set(0.3, 0, Math.PI / 2);
+    wingL.position.set(0.05, 0.18, 0.28);
+    wingL.scale.set(0.45, 0.25, 1);
+    const wingR = wingL.clone();
+    wingR.position.z = -0.28;
+    wingR.rotation.x = -0.3;
+    const tipL = new Mesh(new SphereGeometry(0.05, 6, 5), gold.material);
+    tipL.position.set(0.05, 0.22, 0.55);
+    const tipR = tipL.clone();
+    tipR.position.z = -0.55;
+    // Striped headband red/yellow/blue
+    for (const [i, col] of (["#d94a4a", "#f0d878", "#3d7ea6"] as const).entries()) {
+      const band = createToonStandard(col, uniforms, { flatShading: false });
+      const stripe = new Mesh(
+        new BoxGeometry(0.06, 0.05, 0.28),
+        band.material,
+      );
+      stripe.position.set(0.28 + i * 0.05, 0.12, 0);
+      g.add(stripe);
+    }
+    const fluke = new Mesh(new ConeGeometry(0.18, 0.35, 5), bodyMat.material);
+    fluke.rotation.z = Math.PI / 2;
+    fluke.position.set(-0.48, 0.02, 0);
+    fluke.scale.set(0.5, 1, 1.4);
+    const eyeL = new Mesh(new SphereGeometry(0.035, 6, 5), eyeWhite.material);
+    eyeL.position.set(0.38, 0.08, 0.1);
+    const pupL = new Mesh(new SphereGeometry(0.018, 5, 4), pupil.material);
+    pupL.position.set(0.4, 0.08, 0.12);
+    g.add(body, under, head, wingL, wingR, tipL, tipR, fluke, eyeL, pupL);
+    parts.push(wingL, wingR, fluke);
+  } else if (def.id === "manta") {
     const body = new Mesh(new SphereGeometry(0.22, 12, 8), bodyMat.material);
     body.scale.set(1.1, 0.35, 1.4);
     const wingL = new Mesh(new ConeGeometry(0.35, 0.9, 4), bodyMat.material);
@@ -271,7 +363,10 @@ export function createCritterWorld(uniforms: RollingUniforms): {
     else if (def.id === "dragonfly") home.set(POND.x, 1.2, POND.z);
     else if (def.id === "ladybug") home.set(-5, 0.35, 8);
     else if (def.id === "firefly") home.set(2, 0.7, -4);
-    else {
+    else if (def.id === "cricket") home.set(-3.5, 0.25, 5.5);
+    else if (def.id === "windfish") {
+      home.set(DOCK.x + 3.5, -0.42, DOCK.z + 5.5);
+    } else {
       // Ocean fish along beach & around marine dock.
       const aroundDock = rand() > 0.45;
       if (aroundDock) {
@@ -295,7 +390,13 @@ export function createCritterWorld(uniforms: RollingUniforms): {
       shadowMat.material.opacity = 0.4;
       shadowMat.material.depthWrite = false;
       const scale =
-        def.id === "manta" ? 2.2 : def.id === "salmon" ? 1.8 : 1.5;
+        def.id === "windfish"
+          ? 2.6
+          : def.id === "manta"
+            ? 2.2
+            : def.id === "salmon"
+              ? 1.8
+              : 1.5;
       shadow = new Mesh(new SphereGeometry(0.2, 10, 6), shadowMat.material);
       shadow.scale.set(scale, 0.08, scale * 0.55);
       shadow.position.copy(home);

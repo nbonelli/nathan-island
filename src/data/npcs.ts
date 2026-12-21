@@ -51,12 +51,12 @@ export const NPCS: NpcDefinition[] = [
     id: "nathan",
     name: "Nathan",
     role: "Hôte de l’île",
-    topic: "Theodo FinTech · CCAR-F",
+    topic: "EPITA · Theodo FinTech · CCAR-F",
     accent: "#e8b86d",
     shirt: "#3d7ea6",
     position: { x: 0, z: 4.4 },
     lines: [
-      "Bienvenue sur l’île ! Je suis Nathan Bonelli, software engineer chez Theodo FinTech.",
+      "Bienvenue sur l’île ! Je suis Nathan Bonelli — diplômé de l’EPITA, software engineer chez Theodo FinTech.",
       "Pose-moi une question — ou fais le tour : chaque voisin présente un projet public.",
     ],
     choices: [
@@ -64,7 +64,7 @@ export const NPCS: NpcDefinition[] = [
         id: "stack",
         label: "Quelle stack & archi ?",
         reply: [
-          "Chez Theodo FinTech je construis des parcours métier fiables, avec une culture produit forte.",
+          "Diplômé de l’EPITA, puis Theodo FinTech : parcours métier fiables, culture produit forte.",
           "Je suis certifié Claude Certified Architect – Foundations (CCAR-F, 848/1000).",
         ],
       },
@@ -299,8 +299,17 @@ export const NPCS: NpcDefinition[] = [
     position: { x: 3.6, z: -12.4 },
     lines: [
       "Lichii est un émulateur expérimental open source — Nathan y contribue côté Vulkan / C++.",
+      "Et oui… ce chapeau Gambler, c’est un clin d’œil à Arthur Morgan. Red Dead forever.",
     ],
     choices: [
+      {
+        id: "hat",
+        label: "Ce chapeau… Arthur Morgan ?",
+        reply: [
+          "Bien vu, partenaire. Gambler hat, bord relevé, corde tressée — fidelity or nothing.",
+          "Maintenant retour au Vulkan : les shadow maps n’attendent pas.",
+        ],
+      },
       {
         id: "problem",
         label: "Quel problème ça résout ?",
@@ -337,14 +346,22 @@ export const NPCS: NpcDefinition[] = [
     id: "work",
     name: "Clara",
     role: "Responsable Expériences Pro",
-    topic: "LegalPlace · Cetelem · Theodo FinTech",
+    topic: "EPITA · LegalPlace · Cetelem · Theodo FinTech",
     accent: "#3a5f8a",
     shirt: "#4a6f9a",
     position: { x: -4.2, z: 8.6 },
     lines: [
-      "Ici on parle missions taff — LegalPlace, Cetelem, et Theodo FinTech. Que veux-tu savoir ?",
+      "Parcours de Nathan : diplômé de l’EPITA, puis LegalPlace, Cetelem, et Theodo FinTech. Que veux-tu savoir ?",
     ],
     choices: [
+      {
+        id: "epita",
+        label: "EPITA — le diplôme ?",
+        reply: [
+          "Nathan est diplômé de l’EPITA.",
+          "Ensuite : Software Engineer chez Theodo FinTech, certifié Claude Certified Architect (CCAR-F), missions LegalPlace & Cetelem.",
+        ],
+      },
       {
         id: "legalplace",
         label: "LegalPlace — c’était quoi ?",
@@ -365,7 +382,7 @@ export const NPCS: NpcDefinition[] = [
         id: "theodo",
         label: "Theodo FinTech & CCAR-F ?",
         reply: [
-          "Nathan est Software Engineer chez Theodo FinTech.",
+          "Diplômé de l’EPITA · Software Engineer chez Theodo FinTech.",
           "Certifié Claude Certified Architect – Foundations (CCAR-F) avec 848/1000.",
         ],
       },

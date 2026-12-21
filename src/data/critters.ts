@@ -6,11 +6,13 @@ export type CritterId =
   | "dragonfly"
   | "ladybug"
   | "firefly"
+  | "cricket"
   | "dorade"
   | "bass"
   | "clownfish"
   | "salmon"
-  | "manta";
+  | "manta"
+  | "windfish";
 
 export type CritterDef = {
   id: CritterId;
@@ -68,6 +70,15 @@ export const CRITTERS: CritterDef[] = [
     color: "#f2e28a",
   },
   {
+    id: "cricket",
+    kind: "bug",
+    name: "Sauterelle enduro",
+    pun: "Elle restaure le stamina comme un repas pimenté — Restless Cricket vibes, zéro spoil Hyrule.",
+    anecdote:
+      "Nathan a trop couru BotW : même ses sprints agile ont une barre d’endurance mentale.",
+    color: "#5aaa3a",
+  },
+  {
     id: "dorade",
     kind: "fish",
     name: "Dorade Royale",
@@ -75,6 +86,15 @@ export const CRITTERS: CritterDef[] = [
     anecdote:
       "Traque les millisecondes de rendu : draw calls, layout shifts et scores PageSpeed en conditions réelles.",
     color: "#e8c86a",
+  },
+  {
+    id: "windfish",
+    kind: "fish",
+    name: "Poisson-Rêve",
+    pun: "Le Wind Fish de Koholint ? Non — un rêve qui compile. Réveille l’île, merge la PR.",
+    anecdote:
+      "Easter egg Link’s Awakening : ailes déployées, bandeau rayé, et une île entière qui tient dans un cartridge.",
+    color: "#6a8aaa",
   },
   {
     id: "bass",
@@ -113,6 +133,8 @@ export const CRITTERS: CritterDef[] = [
     color: "#4a6a8a",
   },
 ];
+
+export const CRITTER_TOTAL = CRITTERS.length;
 
 export function getCritter(id: CritterId): CritterDef {
   const found = CRITTERS.find((c) => c.id === id);

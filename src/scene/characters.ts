@@ -96,7 +96,7 @@ const NPC_LOOK: Record<NpcId, Look> = {
     shoe: "#8a4a5a",
   },
   lichii: {
-    hat: "hardhat",
+    hat: "cowboy",
     backpack: "#8e3a3a",
     hair: "#2a1a18",
     iris: "#4a2a22",

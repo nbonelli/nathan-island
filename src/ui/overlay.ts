@@ -1,4 +1,4 @@
-import { CRITTERS, type CritterDef } from "../data/critters";
+import { CRITTER_TOTAL, CRITTERS, type CritterDef } from "../data/critters";
 import type { MonumentDef } from "../data/monuments";
 import { CONTACT_LINKS, NPCS, type NpcDefinition } from "../data/npcs";
 
@@ -11,6 +11,7 @@ export type OverlayHandles = {
   closeDialogue: () => void;
   openMonument: (monument: MonumentDef) => void;
   closeMonument: () => void;
+  openInspect: (title: string, line: string) => void;
   openCapture: (critter: CritterDef) => void;
   closeCapture: () => void;
   isDialogueOpen: () => boolean;
@@ -134,7 +135,7 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
   encyclopedia.setAttribute("aria-label", "Encyclopédie de l'île");
   const encHead = el("div", "drawer-head");
   const encTitle = el("h2", undefined, "Encyclopédie de l'île");
-  const encCount = el("span", "enc-count", "0/10");
+  const encCount = el("span", "enc-count", "0/12");
   const encClose = el("button", "btn cream", "Fermer");
   encClose.type = "button";
   encHead.append(encTitle, encCount, encClose);
@@ -182,7 +183,7 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
     el(
       "p",
       undefined,
-      "Nathan Bonelli — software engineer chez Theodo FinTech, certifié Claude Certified Architect – Foundations (CCAR-F).",
+      "Diplômé de l’EPITA · Software Engineer chez Theodo FinTech · Claude Certified Architect (CCAR-F) · LegalPlace & Cetelem.",
     ),
   );
   for (const npc of NPCS) {
@@ -256,7 +257,7 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
   };
 
   const refreshEncyclopedia = () => {
-    encCount.textContent = `${caught.size}/10`;
+    encCount.textContent = `${caught.size}/${CRITTER_TOTAL}`;
     for (const critter of CRITTERS) {
       const article = encEntries.get(critter.id);
       if (!article) continue;
@@ -472,6 +473,21 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
       syncPerfVisibility();
     },
     closeMonument,
+    openInspect: (title, line) => {
+      closeDialogue();
+      closeCapture();
+      monumentOpen = true;
+      monumentName.textContent = title;
+      monumentLine.textContent = line;
+      monumentLinks.replaceChildren();
+      const ok = el("button", "btn leaf", "Compris");
+      ok.type = "button";
+      ok.addEventListener("click", () => closeMonument());
+      monumentLinks.append(ok);
+      monumentPanel.classList.remove("hidden");
+      hint.classList.add("hidden");
+      syncPerfVisibility();
+    },
     openCapture: (critter) => {
       closeDialogue();
       closeMonument();

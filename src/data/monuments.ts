@@ -59,7 +59,7 @@ export const MONUMENTS: MonumentDef[] = [
     id: "work",
     title: "Expériences Pro",
     blurb:
-      "LegalPlace (2 mois) : facturation électronique via PDP pour la conformité française. Cetelem : refonte de la webapp mobile du parcours de crédit. Theodo FinTech : Software Engineer, CCAR-F 848/1000.",
+      "Diplômé de l’EPITA. LegalPlace (2 mois) : facturation électronique via PDP. Cetelem : refonte webapp mobile du parcours de crédit. Theodo FinTech : Software Engineer · CCAR-F 848/1000.",
     href: "https://www.linkedin.com/in/nathan-bonelli",
     accent: "#3a5f8a",
   },

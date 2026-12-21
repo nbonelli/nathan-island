@@ -1,0 +1,285 @@
+import "./style.css";
+import {
+  ACESFilmicToneMapping,
+  AmbientLight,
+  Clock,
+  Color,
+  DirectionalLight,
+  Fog,
+  HemisphereLight,
+  PCFSoftShadowMap,
+  PerspectiveCamera,
+  Raycaster,
+  Scene,
+  SRGBColorSpace,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from "three";
+import { NPCS, type NpcDefinition } from "./data/npcs";
+import { createInput, readMoveAxes } from "./game/input";
+import { createNpcActor, createVillager } from "./scene/characters";
+import {
+  CAM_OFFSET,
+  CURVATURE,
+  NPC_RADIUS,
+  PLAYER_SPEED,
+  SHADOW_EXTENT,
+  TALK_RADIUS,
+  WALK_RADIUS,
+} from "./scene/constants";
+import {
+  createContactShadows,
+  updateContactShadows,
+} from "./scene/contactShadows";
+import { createIsland } from "./scene/island";
+import {
+  createRollingUniforms,
+  setRollingWorldEnabled,
+} from "./scene/rollingWorld";
+import { createVegetation, updateDistanceCulling } from "./scene/vegetation";
+import { mountOverlay } from "./ui/overlay";
+
+const canvas = document.querySelector<HTMLCanvasElement>("#scene");
+const app = document.querySelector<HTMLDivElement>("#app");
+if (!canvas || !app) {
+  throw new Error("Canvas introuvable");
+}
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = SRGBColorSpace;
+renderer.toneMapping = ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = PCFSoftShadowMap;
+
+const scene = new Scene();
+scene.background = new Color("#9fd4ee");
+scene.fog = new Fog("#f3d7a8", 42, 95);
+
+const camera = new PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 180);
+camera.position.set(CAM_OFFSET.x, CAM_OFFSET.y, CAM_OFFSET.z);
+
+const hemi = new HemisphereLight("#ffe6b8", "#7ea35a", 1.05);
+const sun = new DirectionalLight("#fff1d0", 1.55);
+sun.position.set(18, 26, 12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 2;
+sun.shadow.camera.far = 70;
+sun.shadow.camera.left = -SHADOW_EXTENT;
+sun.shadow.camera.right = SHADOW_EXTENT;
+sun.shadow.camera.top = SHADOW_EXTENT;
+sun.shadow.camera.bottom = -SHADOW_EXTENT;
+sun.shadow.bias = -0.0008;
+scene.add(hemi, sun, sun.target, new AmbientLight("#fff4dc", 0.18));
+
+const rolling = createRollingUniforms();
+rolling.uCurvature.value = CURVATURE;
+
+const island = createIsland(rolling);
+const vegetation = createVegetation(rolling);
+scene.add(island.group, vegetation.group);
+
+const player = createVillager({ shirt: "#d9844a", accent: "#5a3b28" }, rolling);
+player.group.position.set(0, 0, 8);
+scene.add(player.group);
+
+const npcActors = NPCS.map((npc) => {
+  const actor = createNpcActor(npc, rolling);
+  scene.add(actor.group);
+  return { npc, actor };
+});
+
+const contactShadows = createContactShadows(1 + npcActors.length, rolling);
+scene.add(contactShadows);
+
+const overlay = mountOverlay(app);
+const input = createInput(canvas);
+const raycaster = new Raycaster();
+const pointer = new Vector2();
+const walkTarget = new Vector3();
+let hasWalkTarget = false;
+let curveEnabled = true;
+overlay.setCurveLabel(true);
+
+const clock = new Clock();
+let fps = 60;
+let fpsAccum = 0;
+let fpsFrames = 0;
+
+function nearestNpc(): NpcDefinition | null {
+  let best: NpcDefinition | null = null;
+  let bestDist = TALK_RADIUS;
+  for (const npc of NPCS) {
+    const dist = Math.hypot(
+      player.group.position.x - npc.position.x,
+      player.group.position.z - npc.position.z,
+    );
+    if (dist < bestDist) {
+      best = npc;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+function clampToIsland(x: number, z: number): { x: number; z: number } {
+  const r = Math.hypot(x, z);
+  if (r <= WALK_RADIUS) return { x, z };
+  const s = WALK_RADIUS / r;
+  return { x: x * s, z: z * s };
+}
+
+function blockedByNpc(x: number, z: number): boolean {
+  return NPCS.some(
+    (npc) => Math.hypot(x - npc.position.x, z - npc.position.z) < NPC_RADIUS,
+  );
+}
+
+function tryMove(nx: number, nz: number): void {
+  const clamped = clampToIsland(nx, nz);
+  if (blockedByNpc(clamped.x, clamped.z)) return;
+  player.group.position.x = clamped.x;
+  player.group.position.z = clamped.z;
+}
+
+function onResize(): void {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+window.addEventListener("resize", onResize);
+
+function tick(): void {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const axes = readMoveAxes(input.state);
+
+  if (input.consumeCurve()) {
+    curveEnabled = !curveEnabled;
+    setRollingWorldEnabled(rolling, curveEnabled);
+    overlay.setCurveLabel(curveEnabled);
+  }
+
+  const nearby = nearestNpc();
+  if (!overlay.isDialogueOpen()) {
+    overlay.setPrompt(nearby ? `Parler à ${nearby.name}  ·  E` : null);
+  } else {
+    overlay.setPrompt(null);
+  }
+
+  const click = input.consumeClick();
+  if (click && !overlay.isDialogueOpen()) {
+    pointer.set(click.x, click.y);
+    raycaster.setFromCamera(pointer, camera);
+    const npcHits = raycaster.intersectObjects(
+      npcActors.map((entry) => entry.actor.group),
+      true,
+    );
+    const npcHit = npcHits[0];
+    if (npcHit) {
+      const id = npcHit.object.userData.npcId as string | undefined;
+      const npc = NPCS.find((entry) => entry.id === id);
+      if (npc && nearby?.id === npc.id) {
+        overlay.openDialogue(npc);
+      } else if (npc) {
+        walkTarget.set(npc.position.x, 0, npc.position.z + 1.6);
+        hasWalkTarget = true;
+      }
+    } else {
+      const groundHits = raycaster.intersectObject(island.ground, false);
+      const hit = groundHits[0];
+      if (hit) {
+        walkTarget.copy(hit.point);
+        hasWalkTarget = true;
+      }
+    }
+  }
+
+  if (input.consumeInteract()) {
+    if (overlay.isDialogueOpen()) {
+      overlay.closeDialogue();
+    } else if (nearby) {
+      overlay.openDialogue(nearby);
+    }
+  }
+
+  if (!overlay.isDialogueOpen()) {
+    if (axes.x !== 0 || axes.z !== 0) {
+      hasWalkTarget = false;
+      const len = Math.hypot(axes.x, axes.z) || 1;
+      const dx = (axes.x / len) * PLAYER_SPEED * dt;
+      const dz = (axes.z / len) * PLAYER_SPEED * dt;
+      tryMove(player.group.position.x + dx, player.group.position.z + dz);
+      player.group.rotation.y = Math.atan2(dx, dz);
+    } else if (hasWalkTarget) {
+      const dx = walkTarget.x - player.group.position.x;
+      const dz = walkTarget.z - player.group.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.12) {
+        hasWalkTarget = false;
+      } else {
+        const step = Math.min(PLAYER_SPEED * dt, dist);
+        tryMove(
+          player.group.position.x + (dx / dist) * step,
+          player.group.position.z + (dz / dist) * step,
+        );
+        player.group.rotation.y = Math.atan2(dx, dz);
+      }
+    }
+  }
+
+  const camTarget = new Vector3(
+    player.group.position.x + CAM_OFFSET.x,
+    CAM_OFFSET.y,
+    player.group.position.z + CAM_OFFSET.z,
+  );
+  if (reducedMotion) {
+    camera.position.copy(camTarget);
+  } else {
+    camera.position.lerp(camTarget, 1 - Math.exp(-dt * 4.2));
+  }
+  camera.lookAt(
+    player.group.position.x,
+    1.1,
+    player.group.position.z,
+  );
+
+  sun.target.position.copy(player.group.position);
+  sun.position.set(
+    player.group.position.x + 16,
+    24,
+    player.group.position.z + 10,
+  );
+
+  updateDistanceCulling(
+    vegetation.cullables,
+    player.group.position.x,
+    player.group.position.z,
+  );
+  updateContactShadows(contactShadows, [
+    player.group.position,
+    ...npcActors.map((entry) => entry.actor.group.position),
+  ]);
+
+  renderer.render(scene, camera);
+
+  fpsAccum += dt;
+  fpsFrames += 1;
+  if (fpsAccum >= 0.4) {
+    fps = fpsFrames / fpsAccum;
+    fpsAccum = 0;
+    fpsFrames = 0;
+    overlay.setPerf(renderer.info.render.calls, fps);
+  }
+
+  requestAnimationFrame(tick);
+}
+
+requestAnimationFrame(tick);

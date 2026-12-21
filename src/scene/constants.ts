@@ -1,0 +1,11 @@
+export const ISLAND_RADIUS = 22;
+export const BEACH_RADIUS = 26.5;
+export const WATER_RADIUS = 90;
+export const WALK_RADIUS = 20.4;
+export const PLAYER_SPEED = 7.2;
+export const NPC_RADIUS = 0.85;
+export const TALK_RADIUS = 2.55;
+export const CULL_DISTANCE = 26;
+export const CURVATURE = 0.00185;
+export const CAM_OFFSET = { x: 0, y: 9.2, z: 13.5 };
+export const SHADOW_EXTENT = 28;

@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "do-the-git-thing": {
+      "commit": "59d59b29a303d2fbc8097fe0ff2431df7bef154d",
+      "computedHash": "0953e4b79f19e31956fd00c74bc9fdebdf25dd532387e269a9abd66b6cd93338",
+      "ref": "v0.3.0",
+      "skillPath": "SKILL.md",
+      "source": "nbonelli/do-the-git-thing",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

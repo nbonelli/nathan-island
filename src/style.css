@@ -43,6 +43,8 @@ body {
 .perf,
 .dialogue,
 .drawer,
+.emote-toggle,
+.emote-wheel,
 .btn,
 .drawer a,
 .dialogue a {
@@ -115,6 +117,110 @@ body {
   border-radius: 12px;
   padding: 6px 10px;
   font-size: 0.78rem;
+}
+
+.emote-toggle {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+}
+
+.emote-wheel {
+  position: absolute;
+  right: 16px;
+  bottom: 64px;
+  display: grid;
+  gap: 8px;
+  background: var(--cream);
+  border: 3px solid #e2c48a;
+  border-radius: 18px;
+  padding: 10px;
+  box-shadow: var(--card-shadow);
+}
+
+.emote-btn {
+  justify-content: center;
+}
+
+.npc-bubble {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  background: var(--cream);
+  border: 3px solid #e2c48a;
+  border-radius: 16px;
+  padding: 8px 14px;
+  font-weight: 800;
+  box-shadow: var(--card-shadow);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.toolbar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.tool-btn.active {
+  background: #dcecc0;
+  border-color: #8fb35a;
+}
+
+.capture-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  color: #fff6e4;
+  font-weight: 800;
+  margin-bottom: 8px;
+  border: 3px solid #e2c48a;
+}
+
+.capture-card .dialogue-topic {
+  font-style: italic;
+}
+
+.enc-count {
+  font-weight: 800;
+  color: var(--leaf);
+}
+
+.enc-locked {
+  opacity: 0.55;
+}
+
+.encyclopedia {
+  left: 0;
+  right: auto;
+  border-left: none;
+  border-right: 4px solid #e2c48a;
+}
+
+@media (max-width: 360px) {
+  .toolbar {
+    bottom: 56px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100% - 20px);
+  }
+
+  .emote-toggle {
+    bottom: 110px;
+    right: 10px;
+  }
+
+  .hud-top {
+    flex-wrap: wrap;
+  }
 }
 
 .hint {

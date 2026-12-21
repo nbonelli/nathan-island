@@ -3,6 +3,8 @@ export type InputState = {
   z: number;
   interactPressed: boolean;
   toggleCurvePressed: boolean;
+  emotePressed: boolean;
+  toolSlot: 0 | 1 | 2;
   pointer: { x: number; y: number; clicked: boolean } | null;
 };
 
@@ -12,6 +14,7 @@ export function createInput(target: HTMLElement): {
   state: InputState;
   consumeInteract: () => boolean;
   consumeCurve: () => boolean;
+  consumeEmote: () => boolean;
   consumeClick: () => { x: number; y: number } | null;
   dispose: () => void;
 } {
@@ -20,6 +23,8 @@ export function createInput(target: HTMLElement): {
     z: 0,
     interactPressed: false,
     toggleCurvePressed: false,
+    emotePressed: false,
+    toolSlot: 0,
     pointer: null,
   };
 
@@ -32,6 +37,12 @@ export function createInput(target: HTMLElement): {
     if (event.code === "KeyC") {
       state.toggleCurvePressed = true;
     }
+    if (event.code === "KeyR") {
+      state.emotePressed = true;
+    }
+    if (event.code === "Digit1" || event.code === "Numpad1") state.toolSlot = 0;
+    if (event.code === "Digit2" || event.code === "Numpad2") state.toolSlot = 1;
+    if (event.code === "Digit3" || event.code === "Numpad3") state.toolSlot = 2;
   };
   const onKeyUp = (event: KeyboardEvent) => {
     keys.delete(event.code);
@@ -68,6 +79,11 @@ export function createInput(target: HTMLElement): {
     consumeCurve: () => {
       const pressed = state.toggleCurvePressed;
       state.toggleCurvePressed = false;
+      return pressed;
+    },
+    consumeEmote: () => {
+      const pressed = state.emotePressed;
+      state.emotePressed = false;
       return pressed;
     },
     consumeClick: () => {

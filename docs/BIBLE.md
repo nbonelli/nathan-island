@@ -4,39 +4,43 @@
 
 ## Objectif
 
-Une île-village miniature, chaude et lisible, où l’on marche jusqu’à un PNJ et où l’on lit une carte crème. Référence : *Animal Crossing: New Horizons* (daylight, formes rondes, horizon courbé).
+Une île-village miniature, chaude et lisible, où l’on marche jusqu’à un PNJ, inspecte des monuments projets, pêche / filet, et lit des cartes crème. Référence : *Animal Crossing: New Horizons* (daylight, formes rondes, horizon courbé). Chara design **original** (pas d’espèces Nintendo).
 
 ## Boucle cœur
 
-Marcher (WASD / flèches / clic-sol) → s’approcher d’un villageois → invite → dialogue → carte projet. Le tiroir **Quick Portfolio** donne le même contenu sans WebGL.
+Marcher (WASD / flèches / clic-sol) → s’approcher d’un villageois ou d’un monument → invite → dialogue / inspection. Outils `1/2/3` pour mains / filet / canne. Le tiroir **Quick Portfolio** et l’**Encyclopédie** donnent le même contenu sans 3D obligatoire.
 
 ## Leviers (termes exacts)
 
 | Terme | Ce que ça change | Levier projet |
 |---|---|---|
 | **Frustum culling** | Three.js saute les meshes hors du frustum caméra (`object.frustumCulled`). | Laisser `frustumCulled = true`. Ne pas fusionner toute l’île en un mesh unique. |
-| **Occlusion culling** | Ne pas dessiner ce qui est caché derrière un occluder. | Phase 0 : pas d’occlusion query. Les maisons futures pourront servir d’occluders ; jusque-là, distance culling. |
-| **Instancing** | Un draw call pour N copies (`InstancedMesh`). | Arbres, fleurs, clôtures, herbe. Interdit : un `Mesh` par brin d’herbe. |
-| **LOD** | Mesh plus simple au loin. | Phase 0 : culling distance. Phase 2 : 2 niveaux (proche / billboard ou mesh réduit). |
+| **Occlusion culling** | Ne pas dessiner ce qui est caché derrière un occluder. | Distance culling ; maisons peuvent servir d’occluders plus tard. |
+| **Instancing** | Un draw call pour N copies (`InstancedMesh`). | Arbres multi-cluster, fleurs, buissons, fruits, herbe. |
+| **LOD** | Mesh plus simple au loin. | Distance culling aujourd’hui. |
 | **Distance culling** | Masquer un prop au-delà d’un rayon autour du joueur. | `CULL_DISTANCE` dans `src/scene/constants.ts`. |
-| **Rolling-world curvature** | Les sommets descendent avec le carré de la distance XZ caméra, horizon miniature. | `uCurvature` + `uCurvatureEnabled` via `onBeforeCompile`. Touche **C** pour comparer. |
-| **Hemisphere light** | Ciel chaud + rebond sol, fill sans ombre. | `HemisphereLight` ciel `#ffe6b8` / sol `#7ea35a`. |
-| **Directional light** | Soleil, seule lumière qui caste. | Couleur `#fff1d0`, ombres `PCFSoftShadowMap`. |
-| **ACES Filmic tone mapping** | Compresse les hautes lumières, évite le blanc brûlé. | `renderer.toneMapping = ACESFilmicToneMapping`, exposition ~1.05. |
-| **Bloom** | Halo sur les sources vives. | **Off** en Phase 0. Si un jour activé : seuil haut, force très basse. Pas de néon. |
-| **Color grading** | Teinte finale (contraste, warmth). | D’abord lumières + ACES. Pas de LUT dark-mode. |
-| **Shadow frustum** | Volume d’ombre de la lumière directionnelle. | `left/right/top/bottom` serrés (~±28) et `shadow.camera` recentré sur le joueur. |
-| **Contact shadow** | Tache douce sous un personnage, ancre au sol. | Disque transparent sous joueur / PNJ. |
-| **Raycast click-to-move** | Intersection rayon caméra / sol → cible de marche. | `Raycaster` sur le mesh île + plage. |
-| **Collision grid** | Empêche eau, PNJ, props. | Cercle île + rayons autour des villageois. Phase 1 : grille. |
-| **Draw call** | Un `render` GPU par objet/matériau. Budget **≤ 60**. | Lire `renderer.info.render.calls`. |
+| **Rolling-world curvature** | Les sommets descendent avec le carré de la distance XZ caméra. | `uCurvature` + `uCurvatureEnabled` via `onBeforeCompile`. Touche **C**. |
+| **Wind sway** | Balancement vertex du feuillage (avec rolling-world). | `uTime` + `uWind` dans `rollingWorld.ts`. |
+| **Sky dome gradient** | Horizon chaud / zénith bleu + nuages stylisés. | `src/scene/sky.ts`. |
+| **Water depth ramp** | 3 tons eau + ripple + écume de rivage. | `src/scene/water.ts` (océan + étang). |
+| **Hemisphere light** | Ciel chaud + rebond sol, fill sans ombre. | `HemisphereLight` chaud / sol vert. |
+| **Directional light** | Soleil, seule lumière qui caste. | Ombres `PCFSoftShadowMap`, frustum serré sur le joueur. |
+| **ACES Filmic tone mapping** | Compresse les hautes lumières. | Exposition ~1.08. Bloom **off**. |
+| **Contact shadow** | Tache douce sous un personnage, suit `(x,z)` + lift. | Géométrie disque en XZ ; instances en monde, pas de `mesh.rotation` orpheline. |
+| **Merged static meshes** | Plusieurs props → un mesh par matériau. | `mergeMeshesByMaterial` dans `src/scene/mergeStaticMeshes.ts`. |
+| **Home-radius patrol** | PNJ restent autour de leur maison. | `HOME_PADS` + `npcBehaviors.ts`. |
+| **Sanctuary monuments** | Stèles projets interactives. | `src/scene/monuments.ts` + `src/data/monuments.ts`. |
+| **Tool slot** | Mains / filet / canne visibles en 3D. | Touches `1/2/3` + toolbar HUD. |
+| **Raycast click-to-move** | Intersection rayon caméra / sol → cible de marche. | `Raycaster` sur le mesh île. |
+| **Draw call** | Un `render` GPU par objet/matériau. Budget **≤ 60**. | `renderer.info.render.calls` ; fusionner le statique, instancer le répété. |
 | **Follow camera** | Caméra amortie derrière / au-dessus du joueur. | Offset fixe, lerp ; snap si `prefers-reduced-motion`. |
 
 ## Références
 
 - Direction artistique : daylight Animal Crossing, UI crème, pas de démo Three.js sombre.
 - Skill : `.cursor/skills/do-the-git-thing/SKILL.md`.
-- Données publiques : `src/data/npcs.ts`.
+- Données publiques : `src/data/npcs.ts`, `src/data/monuments.ts`, `src/data/critters.ts`.
+- Layout : `src/scene/layout.ts` (place, étang, sanctuaire, maisons).
 
 ## Carte des features opérables
 
@@ -44,16 +48,24 @@ Marcher (WASD / flèches / clic-sol) → s’approcher d’un villageois → inv
 |---|---|
 | WASD / flèches | Le villageois joueur marche sur l’île. |
 | Clic / tap sur le sol | Marche vers le point. |
-| Approche PNJ | Invite « Parler ». |
+| Approche PNJ | Invite « Parler » ; bulle `!` / salut. |
 | `E` / Espace / clic PNJ | Carte de dialogue crème. |
+| Approche monument | Invite inspection + lien projet. |
+| `1` / `2` / `3` | Mains libres / filet / canne (outil 3D). |
+| Filet près d’un insecte + `E` | Capture + encart pun + anecdote Nathan. |
+| Canne près d’une ombre + `E` | Touches → ferrer `!` → capture. |
+| `E` mains libres près d’un arbre fruitier | Secouer → fruit au sol. |
+| `E` près d’un banc | S’asseoir / se lever. |
+| `R` / bouton Émotes | Roue Saluer / Joie / Applaudir / Réfléchir. |
+| Encyclopédie | Carnet `X/10` captures + anecdotes. |
 | Quick Portfolio | Tiroir HTML avec le roster public. |
 | `C` | Active / coupe la courbure d’horizon. |
 
 ## Budgets
 
-- Draw calls ≤ 60.
+- Draw calls ≤ 60 (instancing + merge static ; surveiller `renderer.info`).
 - Desktop 60 FPS, mobile 30+ FPS.
-- HUD lisible à 360px.
+- HUD lisible à 360px ; badge perf masqué derrière dialogues.
 - Fallback non-3D toujours disponible.
 
 ## Interdits
@@ -61,3 +73,5 @@ Marcher (WASD / flèches / clic-sol) → s’approcher d’un villageois → inv
 - Néon, violet, dark-mode, bloom fort.
 - Un mesh par fleur / arbre / piquet.
 - Mentions hors roster public (voir `AGENTS.md`).
+- Espèces / personnages déposés Nintendo.
+- Trailers `Co-authored-by` dans les commits.

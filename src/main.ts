@@ -6,6 +6,7 @@ import {
   Color,
   DirectionalLight,
   Fog,
+  Group,
   HemisphereLight,
   PCFSoftShadowMap,
   PerspectiveCamera,
@@ -18,6 +19,13 @@ import {
 } from "three";
 import { NPCS, type NpcDefinition } from "./data/npcs";
 import { createInput, readMoveAxes } from "./game/input";
+import {
+  broadcastPlayerEmote,
+  createNpcRuntimes,
+  showEmote,
+  updateNpcBehaviors,
+  type EmoteKind,
+} from "./game/npcBehaviors";
 import { createNpcActor, createVillager } from "./scene/characters";
 import {
   CAM_OFFSET,
@@ -32,11 +40,23 @@ import {
   createContactShadows,
   updateContactShadows,
 } from "./scene/contactShadows";
+import {
+  createCritterWorld,
+  nearestBug,
+  nearestFishShadow,
+  updateCritters,
+  type CritterActor,
+} from "./scene/critters";
+import { createVillageHouses, updateHouseSmoke } from "./scene/houses";
 import { createIsland } from "./scene/island";
+import { HOME_PADS, SANCTUARY } from "./scene/layout";
+import { createSanctuary, updateMonuments } from "./scene/monuments";
+import { createBenches, createFallenFruit } from "./scene/props";
 import {
   createRollingUniforms,
   setRollingWorldEnabled,
 } from "./scene/rollingWorld";
+import { createNetTool, createRodTool } from "./scene/tools";
 import { createVegetation, updateDistanceCulling } from "./scene/vegetation";
 import { mountOverlay } from "./ui/overlay";
 
@@ -53,19 +73,19 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = SRGBColorSpace;
 renderer.toneMapping = ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFSoftShadowMap;
 
 const scene = new Scene();
-scene.background = new Color("#9fd4ee");
-scene.fog = new Fog("#f3d7a8", 42, 95);
+scene.background = new Color("#8ec8ea");
+scene.fog = new Fog("#f0d2a4", 48, 105);
 
 const camera = new PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 180);
 camera.position.set(CAM_OFFSET.x, CAM_OFFSET.y, CAM_OFFSET.z);
 
-const hemi = new HemisphereLight("#ffe6b8", "#7ea35a", 1.05);
-const sun = new DirectionalLight("#fff1d0", 1.55);
+const hemi = new HemisphereLight("#ffe2b0", "#6f9a4a", 1.12);
+const sun = new DirectionalLight("#fff0c8", 1.62);
 sun.position.set(18, 26, 12);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
@@ -76,18 +96,45 @@ sun.shadow.camera.right = SHADOW_EXTENT;
 sun.shadow.camera.top = SHADOW_EXTENT;
 sun.shadow.camera.bottom = -SHADOW_EXTENT;
 sun.shadow.bias = -0.0008;
-scene.add(hemi, sun, sun.target, new AmbientLight("#fff4dc", 0.18));
+sun.shadow.normalBias = 0.03;
+scene.add(hemi, sun, sun.target, new AmbientLight("#fff1d6", 0.22));
 
 const rolling = createRollingUniforms();
 rolling.uCurvature.value = CURVATURE;
 
 const island = createIsland(rolling);
 const vegetation = createVegetation(rolling);
-scene.add(island.group, vegetation.group);
+const houses = createVillageHouses(NPCS, rolling);
+const sanctuary = createSanctuary(rolling);
+const critters = createCritterWorld(rolling);
+const benches = createBenches(rolling);
+scene.add(island.group, vegetation.group, houses, sanctuary.group, critters.group);
+for (const bench of benches) scene.add(bench.group);
 
 const player = createVillager({ shirt: "#d9844a", accent: "#5a3b28" }, rolling);
 player.group.position.set(0, 0, 8);
+// Optional spawn: ?at=sanctuary | ?at=pond | ?at=x,z
+const spawnAt = new URLSearchParams(window.location.search).get("at");
+if (spawnAt === "sanctuary") {
+  player.group.position.set(SANCTUARY.x, 0, SANCTUARY.z + 3.2);
+} else if (spawnAt === "pond") {
+  player.group.position.set(-11.5, 0, 11.5);
+} else if (spawnAt) {
+  const parts = spawnAt.split(",");
+  const sx = Number(parts[0]);
+  const sz = Number(parts[1]);
+  if (Number.isFinite(sx) && Number.isFinite(sz)) {
+    player.group.position.set(sx, 0, sz);
+  }
+}
 scene.add(player.group);
+let playerWalkPhase = 0;
+let playerLift = 0;
+let sitting = false;
+
+const netTool = createNetTool(rolling);
+const rodTool = createRodTool(rolling);
+player.toolSlot.add(netTool, rodTool);
 
 const npcActors = NPCS.map((npc) => {
   const actor = createNpcActor(npc, rolling);
@@ -95,8 +142,21 @@ const npcActors = NPCS.map((npc) => {
   return { npc, actor };
 });
 
+const emoteLayer = new Group();
+emoteLayer.name = "emotes";
+scene.add(emoteLayer);
+
+const npcRuntimes = createNpcRuntimes(npcActors, (id) => {
+  const pad = HOME_PADS[id];
+  if (pad) return pad;
+  const npc = NPCS.find((entry) => entry.id === id);
+  return { x: npc?.position.x ?? 0, z: npc?.position.z ?? 0 };
+});
+
 const contactShadows = createContactShadows(1 + npcActors.length, rolling);
 scene.add(contactShadows);
+
+let playerBlinkT = 2.5;
 
 const overlay = mountOverlay(app);
 const input = createInput(canvas);
@@ -107,6 +167,24 @@ let hasWalkTarget = false;
 let curveEnabled = true;
 overlay.setCurveLabel(true);
 
+type FishSession = {
+  actor: CritterActor;
+  taps: number;
+  nextTap: number;
+  waitingHook: boolean;
+  hookWindow: number;
+};
+let fishSession: FishSession | null = null;
+let swingT = 0;
+let celebrateT = 0;
+
+const syncTools = (slot: 0 | 1 | 2) => {
+  netTool.visible = slot === 1;
+  rodTool.visible = slot === 2;
+};
+overlay.onToolChange(syncTools);
+syncTools(0);
+
 const clock = new Clock();
 let fps = 60;
 let fpsAccum = 0;
@@ -115,14 +193,46 @@ let fpsFrames = 0;
 function nearestNpc(): NpcDefinition | null {
   let best: NpcDefinition | null = null;
   let bestDist = TALK_RADIUS;
-  for (const npc of NPCS) {
+  for (const runtime of npcRuntimes) {
     const dist = Math.hypot(
-      player.group.position.x - npc.position.x,
-      player.group.position.z - npc.position.z,
+      player.group.position.x - runtime.actor.group.position.x,
+      player.group.position.z - runtime.actor.group.position.z,
     );
     if (dist < bestDist) {
-      best = npc;
+      best = runtime.npc;
       bestDist = dist;
+    }
+  }
+  return best;
+}
+
+function nearestBench(): (typeof benches)[number] | null {
+  let best: (typeof benches)[number] | null = null;
+  let bestD = 1.6;
+  for (const bench of benches) {
+    const d = Math.hypot(
+      player.group.position.x - bench.seatX,
+      player.group.position.z - bench.seatZ,
+    );
+    if (d < bestD) {
+      best = bench;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+function nearestFruitTree(): { x: number; z: number; fruit: string } | null {
+  let best: { x: number; z: number; fruit: string } | null = null;
+  let bestD = 1.8;
+  for (const tree of vegetation.fruitTrees) {
+    const d = Math.hypot(
+      player.group.position.x - tree.x,
+      player.group.position.z - tree.z,
+    );
+    if (d < bestD) {
+      best = tree;
+      bestD = d;
     }
   }
   return best;
@@ -136,8 +246,12 @@ function clampToIsland(x: number, z: number): { x: number; z: number } {
 }
 
 function blockedByNpc(x: number, z: number): boolean {
-  return NPCS.some(
-    (npc) => Math.hypot(x - npc.position.x, z - npc.position.z) < NPC_RADIUS,
+  return npcRuntimes.some(
+    (runtime) =>
+      Math.hypot(
+        x - runtime.actor.group.position.x,
+        z - runtime.actor.group.position.z,
+      ) < NPC_RADIUS,
   );
 }
 
@@ -146,6 +260,24 @@ function tryMove(nx: number, nz: number): void {
   if (blockedByNpc(clamped.x, clamped.z)) return;
   player.group.position.x = clamped.x;
   player.group.position.z = clamped.z;
+}
+
+function catchCritter(actor: CritterActor): void {
+  actor.caught = true;
+  actor.group.visible = false;
+  if (actor.shadow) actor.shadow.visible = false;
+  overlay.openCapture(actor.def);
+  overlay.markCaught(actor.def.id);
+  celebrateT = 2.2;
+  player.setWave(1);
+  window.setTimeout(() => player.setWave(0), 900);
+  for (const runtime of npcRuntimes) {
+    const dist = Math.hypot(
+      player.group.position.x - runtime.actor.group.position.x,
+      player.group.position.z - runtime.actor.group.position.z,
+    );
+    if (dist < 6) showEmote(runtime, "clap", emoteLayer, 1.8);
+  }
 }
 
 function onResize(): void {
@@ -161,21 +293,84 @@ function tick(): void {
   const dt = Math.min(clock.getDelta(), 0.05);
   const axes = readMoveAxes(input.state);
 
+  if (input.state.toolSlot !== overlay.getTool()) {
+    overlay.setTool(input.state.toolSlot);
+    syncTools(input.state.toolSlot);
+  }
+
   if (input.consumeCurve()) {
     curveEnabled = !curveEnabled;
     setRollingWorldEnabled(rolling, curveEnabled);
     overlay.setCurveLabel(curveEnabled);
   }
 
+  if (input.consumeEmote() && !overlay.isDialogueOpen()) {
+    overlay.toggleEmoteWheel();
+  }
+
+  const pickedEmote = overlay.consumePlayerEmote();
+  if (pickedEmote) {
+    broadcastPlayerEmote(
+      npcRuntimes,
+      pickedEmote as EmoteKind,
+      emoteLayer,
+      player.group.position,
+    );
+    player.setWave(1);
+    window.setTimeout(() => player.setWave(0), 700);
+  }
+
+  updateCritters(critters.actors, clock.elapsedTime);
+
+  const nearbyMonument = updateMonuments(
+    sanctuary.actors,
+    clock.elapsedTime,
+    player.group.position.x,
+    player.group.position.z,
+  );
   const nearby = nearestNpc();
+  const nearbyBench = nearestBench();
+  const nearbyTree = nearestFruitTree();
+  const tool = overlay.getTool();
+  const bug = nearestBug(
+    critters.actors,
+    player.group.position.x,
+    player.group.position.z,
+    1.7,
+  );
+  const fish = nearestFishShadow(
+    critters.actors,
+    player.group.position.x,
+    player.group.position.z,
+    3.2,
+  );
+
   if (!overlay.isDialogueOpen()) {
-    overlay.setPrompt(nearby ? `Parler à ${nearby.name}  ·  E` : null);
+    if (nearby) {
+      overlay.setPrompt(`Parler à ${nearby.name}  ·  E`);
+    } else if (nearbyMonument) {
+      overlay.setPrompt(`Inspecter ${nearbyMonument.title}  ·  E`);
+    } else if (tool === 1 && bug) {
+      overlay.setPrompt(`Attraper ${bug.def.name}  ·  E`);
+    } else if (tool === 2 && fish && !fishSession) {
+      overlay.setPrompt(`Lancer vers ${fish.def.name}  ·  E`);
+    } else if (fishSession?.waitingHook) {
+      overlay.setPrompt("Ferrer !  ·  E");
+    } else if (tool === 0 && nearbyTree) {
+      overlay.setPrompt("Secouer l'arbre  ·  E");
+    } else if (tool === 0 && nearbyBench && !sitting) {
+      overlay.setPrompt("S'asseoir  ·  E");
+    } else if (sitting) {
+      overlay.setPrompt("Se lever  ·  E");
+    } else {
+      overlay.setPrompt(null);
+    }
   } else {
     overlay.setPrompt(null);
   }
 
   const click = input.consumeClick();
-  if (click && !overlay.isDialogueOpen()) {
+  if (click && !overlay.isDialogueOpen() && !sitting) {
     pointer.set(click.x, click.y);
     raycaster.setFromCamera(pointer, camera);
     const npcHits = raycaster.intersectObjects(
@@ -189,7 +384,12 @@ function tick(): void {
       if (npc && nearby?.id === npc.id) {
         overlay.openDialogue(npc);
       } else if (npc) {
-        walkTarget.set(npc.position.x, 0, npc.position.z + 1.6);
+        const runtime = npcRuntimes.find((r) => r.npc.id === npc.id);
+        walkTarget.set(
+          runtime?.actor.group.position.x ?? npc.position.x,
+          0,
+          (runtime?.actor.group.position.z ?? npc.position.z) + 1.6,
+        );
         hasWalkTarget = true;
       }
     } else {
@@ -203,14 +403,92 @@ function tick(): void {
   }
 
   if (input.consumeInteract()) {
-    if (overlay.isDialogueOpen()) {
+    if (overlay.isCaptureOpen()) {
+      overlay.closeCapture();
+    } else if (overlay.isMonumentOpen()) {
+      overlay.closeMonument();
+    } else if (overlay.isDialogueOpen()) {
       overlay.closeDialogue();
     } else if (nearby) {
       overlay.openDialogue(nearby);
+    } else if (nearbyMonument) {
+      overlay.openMonument(nearbyMonument);
+    } else if (sitting) {
+      sitting = false;
+      player.group.position.y = 0;
+    } else if (tool === 1 && bug) {
+      swingT = 0.35;
+      catchCritter(bug);
+    } else if (tool === 2 && fishSession?.waitingHook) {
+      catchCritter(fishSession.actor);
+      fishSession = null;
+    } else if (tool === 2 && fish && !fishSession) {
+      fishSession = {
+        actor: fish,
+        taps: 0,
+        nextTap: clock.elapsedTime + 0.6,
+        waitingHook: false,
+        hookWindow: 0,
+      };
+      faceFish(fish);
+    } else if (tool === 0 && nearbyTree) {
+      const color =
+        nearbyTree.fruit === "apple"
+          ? "#d94a4a"
+          : nearbyTree.fruit === "peach"
+            ? "#f2a6b8"
+            : "#f08a2c";
+      const fruit = createFallenFruit(
+        rolling,
+        nearbyTree.x + 0.6,
+        nearbyTree.z + 0.4,
+        color,
+      );
+      scene.add(fruit);
+      rolling.uWind.value = 0.55;
+      window.setTimeout(() => {
+        rolling.uWind.value = 0.22;
+      }, 700);
+    } else if (tool === 0 && nearbyBench) {
+      sitting = true;
+      player.group.position.set(nearbyBench.seatX, 0.35, nearbyBench.seatZ);
+      hasWalkTarget = false;
     }
   }
 
-  if (!overlay.isDialogueOpen()) {
+  if (fishSession && !fishSession.waitingHook) {
+    if (clock.elapsedTime >= fishSession.nextTap) {
+      fishSession.taps += 1;
+      fishSession.actor.group.rotation.y += 0.8;
+      if (fishSession.taps >= 1 + Math.floor(Math.random() * 3)) {
+        fishSession.waitingHook = true;
+        fishSession.hookWindow = 1.6;
+        for (const runtime of npcRuntimes) {
+          const dist = Math.hypot(
+            player.group.position.x - runtime.actor.group.position.x,
+            player.group.position.z - runtime.actor.group.position.z,
+          );
+          if (dist < 8) showEmote(runtime, "surprise", emoteLayer, 1.2);
+        }
+      } else {
+        fishSession.nextTap = clock.elapsedTime + 0.55 + Math.random() * 0.4;
+      }
+    }
+  }
+  if (fishSession?.waitingHook) {
+    fishSession.hookWindow -= dt;
+    if (fishSession.hookWindow <= 0) {
+      fishSession = null;
+    }
+  }
+
+  if (swingT > 0) {
+    swingT -= dt;
+    player.rightArm.rotation.x = -1.2 * (swingT / 0.35);
+  }
+
+  let moving = false;
+  if (!overlay.isDialogueOpen() && !sitting) {
     if (axes.x !== 0 || axes.z !== 0) {
       hasWalkTarget = false;
       const len = Math.hypot(axes.x, axes.z) || 1;
@@ -218,6 +496,7 @@ function tick(): void {
       const dz = (axes.z / len) * PLAYER_SPEED * dt;
       tryMove(player.group.position.x + dx, player.group.position.z + dz);
       player.group.rotation.y = Math.atan2(dx, dz);
+      moving = true;
     } else if (hasWalkTarget) {
       const dx = walkTarget.x - player.group.position.x;
       const dz = walkTarget.z - player.group.position.z;
@@ -231,8 +510,40 @@ function tick(): void {
           player.group.position.z + (dz / dist) * step,
         );
         player.group.rotation.y = Math.atan2(dx, dz);
+        moving = true;
       }
     }
+  }
+
+  if (sitting) {
+    playerLift = 0.35;
+    player.group.position.y = 0.35;
+    player.setWalk(0, false);
+  } else if (moving) {
+    playerWalkPhase += dt * 10.5;
+    playerLift = Math.abs(Math.sin(playerWalkPhase)) * 0.14;
+    player.group.position.y = playerLift;
+    player.setWalk(playerWalkPhase, true);
+  } else {
+    playerWalkPhase = 0;
+    playerLift *= Math.exp(-dt * 14);
+    if (playerLift < 0.002) playerLift = 0;
+    player.group.position.y = playerLift;
+    player.setWalk(0, false);
+  }
+
+  playerBlinkT -= dt;
+  if (playerBlinkT <= 0) {
+    player.setBlink(true);
+    window.setTimeout(() => player.setBlink(false), 90);
+    playerBlinkT = 2.4 + Math.random() * 2.6;
+  }
+
+  if (celebrateT > 0) celebrateT -= dt;
+  for (const runtime of npcRuntimes) {
+    updateNpcBehaviors(runtime, dt, player.group.position, emoteLayer, overlay.root, {
+      celebrate: celebrateT > 0,
+    });
   }
 
   const camTarget = new Vector3(
@@ -245,11 +556,7 @@ function tick(): void {
   } else {
     camera.position.lerp(camTarget, 1 - Math.exp(-dt * 4.2));
   }
-  camera.lookAt(
-    player.group.position.x,
-    1.1,
-    player.group.position.z,
-  );
+  camera.lookAt(player.group.position.x, 1.1, player.group.position.z);
 
   sun.target.position.copy(player.group.position);
   sun.position.set(
@@ -264,9 +571,24 @@ function tick(): void {
     player.group.position.z,
   );
   updateContactShadows(contactShadows, [
-    player.group.position,
-    ...npcActors.map((entry) => entry.actor.group.position),
+    {
+      x: player.group.position.x,
+      z: player.group.position.z,
+      lift: sitting ? 0 : playerLift,
+    },
+    ...npcRuntimes.map((runtime) => ({
+      x: runtime.actor.group.position.x,
+      z: runtime.actor.group.position.z,
+      lift: runtime.actor.group.position.y,
+    })),
   ]);
+
+  const elapsed = clock.elapsedTime;
+  rolling.uTime.value = elapsed;
+  for (const u of island.timeUniforms) {
+    u.value = elapsed;
+  }
+  updateHouseSmoke(houses, elapsed);
 
   renderer.render(scene, camera);
 
@@ -280,6 +602,12 @@ function tick(): void {
   }
 
   requestAnimationFrame(tick);
+}
+
+function faceFish(actor: CritterActor): void {
+  const dx = actor.group.position.x - player.group.position.x;
+  const dz = actor.group.position.z - player.group.position.z;
+  player.group.rotation.y = Math.atan2(dx, dz);
 }
 
 requestAnimationFrame(tick);

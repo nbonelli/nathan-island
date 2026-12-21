@@ -28,6 +28,11 @@ import {
 } from "./game/npcBehaviors";
 import { createNpcActor, createVillager } from "./scene/characters";
 import {
+  buildVillageColliders,
+  clampWalkable,
+  resolveColliders,
+} from "./scene/collisions";
+import {
   CAM_CATCH_ZOOM,
   CAM_DIALOGUE_ZOOM,
   CAM_OFFSET,
@@ -36,7 +41,6 @@ import {
   PLAYER_SPEED,
   SHADOW_EXTENT,
   TALK_RADIUS,
-  WALK_RADIUS,
 } from "./scene/constants";
 import {
   createContactShadows,
@@ -111,6 +115,10 @@ const houses = createVillageHouses(NPCS, rolling);
 const sanctuary = createSanctuary(rolling);
 const critters = createCritterWorld(rolling);
 const benches = createBenches(rolling);
+const collisionWorld = buildVillageColliders(
+  vegetation.treeColliders,
+  vegetation.rockColliders,
+);
 scene.add(island.group, vegetation.group, houses, sanctuary.group, critters.group);
 for (const bench of benches) scene.add(bench.group);
 
@@ -241,13 +249,6 @@ function nearestFruitTree(): { x: number; z: number; fruit: string } | null {
   return best;
 }
 
-function clampToIsland(x: number, z: number): { x: number; z: number } {
-  const r = Math.hypot(x, z);
-  if (r <= WALK_RADIUS) return { x, z };
-  const s = WALK_RADIUS / r;
-  return { x: x * s, z: z * s };
-}
-
 function blockedByNpc(x: number, z: number): boolean {
   return npcRuntimes.some(
     (runtime) =>
@@ -259,10 +260,31 @@ function blockedByNpc(x: number, z: number): boolean {
 }
 
 function tryMove(nx: number, nz: number): void {
-  const clamped = clampToIsland(nx, nz);
-  if (blockedByNpc(clamped.x, clamped.z)) return;
-  player.group.position.x = clamped.x;
-  player.group.position.z = clamped.z;
+  const walkable = clampWalkable(nx, nz);
+  const slid = resolveColliders(walkable.x, walkable.z, collisionWorld);
+  if (blockedByNpc(slid.x, slid.z)) {
+    // Try axis-separated slides for smoother NPC avoidance.
+    const onlyX = resolveColliders(
+      clampWalkable(nx, player.group.position.z).x,
+      player.group.position.z,
+      collisionWorld,
+    );
+    if (!blockedByNpc(onlyX.x, onlyX.z)) {
+      player.group.position.x = onlyX.x;
+      return;
+    }
+    const onlyZ = resolveColliders(
+      player.group.position.x,
+      clampWalkable(player.group.position.x, nz).z,
+      collisionWorld,
+    );
+    if (!blockedByNpc(onlyZ.x, onlyZ.z)) {
+      player.group.position.z = onlyZ.z;
+    }
+    return;
+  }
+  player.group.position.x = slid.x;
+  player.group.position.z = slid.z;
 }
 
 function catchCritter(actor: CritterActor): void {

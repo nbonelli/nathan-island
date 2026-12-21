@@ -16,7 +16,8 @@ export const HOME_PADS: Record<string, { x: number; z: number }> = {
   lichii: { x: 3.6, z: -11.2 },
 };
 
-export const DOCK = { x: -11.5, z: 12.4 };
+/** Marine pier — south beach, deck extends into the ocean (+Z). */
+export const DOCK = { x: 0, z: 20.6 };
 
 export const PATH_NODES: Array<{ x: number; z: number }> = [
   PLAZA,

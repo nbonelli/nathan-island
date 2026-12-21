@@ -22,6 +22,7 @@ Keep dialogue and cards inside this roster. Source of truth: `src/data/npcs.ts`.
 | GeoPrice | Chrome extension that compares Booking.com hotel prices across countries. [geoprice.fr](https://www.geoprice.fr) |
 | VetoLib | Public project on Nathan’s roster (veterinary / clinic product). Do not invent metrics, clients, or private details. |
 | Lichii | Open-source Vulkan/C++ contributions on the experimental Lichii emulator. |
+| Expériences Pro (Clara) | **LegalPlace** (2 months, e-invoicing via PDP) · **Cetelem** (mobile credit-journey webapp) · Theodo FinTech / CCAR-F. |
 | Contact / Links | GitHub, LinkedIn, and the public project URLs above. |
 
 **Forbidden everywhere** (docs, code, NPC data, comments, commit messages): stay inside the public roster above. Do not add private employers, unpublished clients, unpublished metrics, or invented biography.

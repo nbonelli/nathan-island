@@ -376,7 +376,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   );
 
   const flowerSpots: Spot[] = [];
-  for (let i = 0; i < 80; i += 1) {
+  for (let i = 0; i < 48; i += 1) {
     const a = rand() * Math.PI * 2;
     const r = 5.6 + rand() * 14;
     const x = Math.cos(a) * r;
@@ -427,7 +427,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   fillInstances(bushes, bushSpots);
 
   const grassSpots: Spot[] = [];
-  for (let i = 0; i < 90; i += 1) {
+  for (let i = 0; i < 50; i += 1) {
     const a = rand() * Math.PI * 2;
     const r = 5.2 + rand() * 15.5;
     const x = Math.cos(a) * r;

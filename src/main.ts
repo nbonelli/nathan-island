@@ -57,7 +57,8 @@ import {
 } from "./scene/critters";
 import { createVillageHouses, updateHouseSmoke } from "./scene/houses";
 import { createIsland } from "./scene/island";
-import { HOME_PADS, SANCTUARY } from "./scene/layout";
+import { createAmbiance } from "./scene/ambiance";
+import { DOCK, HOME_PADS, SANCTUARY } from "./scene/layout";
 import { createSanctuary, updateMonuments } from "./scene/monuments";
 import { createBenches, createFallenFruit } from "./scene/props";
 import {
@@ -75,7 +76,6 @@ import {
 } from "./scene/tools";
 import { createVegetation, updateDistanceCulling } from "./scene/vegetation";
 import { mountOverlay } from "./ui/overlay";
-import { DOCK } from "./scene/layout";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#scene");
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -106,7 +106,7 @@ const hemi = new HemisphereLight("#c8e8ff", "#6f9a4a", 1.18);
 const sun = new DirectionalLight("#fff4d4", 1.68);
 sun.position.set(18, 26, 12);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(512, 512);
 sun.shadow.camera.near = 2;
 sun.shadow.camera.far = 70;
 sun.shadow.camera.left = -SHADOW_EXTENT;
@@ -130,7 +130,15 @@ const collisionWorld = buildVillageColliders(
   vegetation.treeColliders,
   vegetation.rockColliders,
 );
-scene.add(island.group, vegetation.group, houses, sanctuary.group, critters.group);
+const ambiance = createAmbiance(rolling);
+scene.add(
+  island.group,
+  vegetation.group,
+  houses,
+  sanctuary.group,
+  critters.group,
+  ambiance.group,
+);
 for (const bench of benches) scene.add(bench.group);
 
 const player = createVillager({ shirt: "#d9844a", accent: "#5a3b28" }, rolling);
@@ -327,17 +335,22 @@ function startCatchShowcase(actor: CritterActor): void {
   if (actor.shadow) actor.shadow.visible = false;
   actor.group.userData.showcase = true;
   actor.group.visible = true;
-  actor.group.scale.setScalar(actor.def.kind === "fish" ? 1.35 : 1.6);
-  // Face the camera (south-ish relative to follow cam behind player).
-  const faceYaw = Math.atan2(
-    camera.position.x - player.group.position.x,
-    camera.position.z - player.group.position.z,
-  );
+  actor.group.scale.setScalar(actor.def.kind === "fish" ? 1.45 : 1.7);
+  // Face -Z so the follow-cam can swing to the character's front (ACNH pose).
+  const faceYaw = Math.PI;
   player.group.rotation.y = faceYaw;
-  catchShowcase = { actor, t: 2.4, faceYaw };
+  catchShowcase = { actor, t: 3.2, faceYaw };
   catchStars.visible = true;
-  celebrateT = 2.6;
+  celebrateT = 3.2;
   player.setWave(1);
+  player.setFace("smile");
+  // Show the pun card while the 3D pose is still up.
+  window.setTimeout(() => {
+    if (catchShowcase?.actor === actor) {
+      overlay.openCapture(actor.def);
+      overlay.markCaught(actor.def.id);
+    }
+  }, 700);
   for (const runtime of npcRuntimes) {
     const dist = Math.hypot(
       player.group.position.x - runtime.actor.group.position.x,
@@ -355,8 +368,10 @@ function finishCatchShowcase(): void {
   actor.group.scale.setScalar(1);
   catchStars.visible = false;
   player.setWave(0);
-  overlay.openCapture(actor.def);
-  overlay.markCaught(actor.def.id);
+  if (!overlay.isCaptureOpen()) {
+    overlay.openCapture(actor.def);
+    overlay.markCaught(actor.def.id);
+  }
   catchShowcase = null;
 }
 
@@ -638,14 +653,16 @@ function tick(): void {
     player.group.rotation.y = catchShowcase.faceYaw;
     hasWalkTarget = false;
     const held = catchShowcase.actor.group;
+    // Hold the catch up toward the camera (in front of the face).
     held.position.set(
-      player.group.position.x + Math.sin(catchShowcase.faceYaw) * 0.35,
-      1.55 + Math.sin(clock.elapsedTime * 8) * 0.04,
-      player.group.position.z + Math.cos(catchShowcase.faceYaw) * 0.35,
+      player.group.position.x + Math.sin(catchShowcase.faceYaw) * 0.45,
+      1.5 + Math.sin(clock.elapsedTime * 8) * 0.04,
+      player.group.position.z + Math.cos(catchShowcase.faceYaw) * 0.45,
     );
     held.rotation.y = clock.elapsedTime * 2.5;
     animateHeldCritter(catchShowcase.actor, clock.elapsedTime);
     player.rightArm.rotation.x = -2.1;
+    player.leftArm.rotation.x = -0.4;
     catchStars.position.copy(held.position);
     catchStars.children.forEach((star, i) => {
       const ang = (star.userData.angle as number) + clock.elapsedTime * 2;
@@ -701,6 +718,9 @@ function tick(): void {
     playerLift = Math.abs(Math.sin(playerWalkPhase)) * 0.14;
     player.group.position.y = playerLift;
     player.setWalk(playerWalkPhase, true);
+    if (Math.sin(playerWalkPhase) > 0.92) {
+      ambiance.burstDust(player.group.position.x, player.group.position.z);
+    }
   } else {
     playerWalkPhase = 0;
     playerLift *= Math.exp(-dt * 14);
@@ -721,7 +741,27 @@ function tick(): void {
     updateNpcBehaviors(runtime, dt, player.group.position, emoteLayer, overlay.root, {
       celebrate: celebrateT > 0,
     });
+    // Talking face when player is in dialogue with this NPC.
+    if (overlay.isDialogueOpen() && !overlay.isMonumentOpen() && !overlay.isCaptureOpen()) {
+      const nearbyTalk = nearestNpc();
+      if (nearbyTalk?.id === runtime.npc.id) {
+        runtime.actor.setFace(Math.sin(clock.elapsedTime * 8) > 0 ? "talk" : "smile");
+      } else {
+        runtime.actor.setFace("neutral");
+      }
+    } else if (celebrateT > 0) {
+      runtime.actor.setFace("smile");
+    } else {
+      runtime.actor.setFace("neutral");
+    }
   }
+  if (overlay.isDialogueOpen() || catchShowcase) {
+    player.setFace(catchShowcase ? "smile" : "talk");
+  } else if (!moving) {
+    player.setFace("neutral");
+  }
+
+  ambiance.update(clock.elapsedTime, dt);
 
   const wantZoom =
     catchShowcase || overlay.isCaptureOpen()
@@ -732,15 +772,27 @@ function tick(): void {
   camZoom += (wantZoom - camZoom) * (1 - Math.exp(-dt * 3.4));
   const lookY =
     catchShowcase || overlay.isCaptureOpen()
-      ? 1.55
+      ? 1.45
       : overlay.isDialogueOpen()
         ? 1.25
         : 1.05;
-  const camTarget = new Vector3(
-    player.group.position.x + CAM_OFFSET.x * camZoom,
-    CAM_OFFSET.y * (0.88 + camZoom * 0.12),
-    player.group.position.z + CAM_OFFSET.z * camZoom,
-  );
+  // During catch showcase, swing the camera in front of the player (ACNH pose).
+  let camTarget: Vector3;
+  if (catchShowcase) {
+    const yaw = catchShowcase.faceYaw;
+    const dist = 4.2 * camZoom;
+    camTarget = new Vector3(
+      player.group.position.x + Math.sin(yaw) * dist,
+      2.6,
+      player.group.position.z + Math.cos(yaw) * dist,
+    );
+  } else {
+    camTarget = new Vector3(
+      player.group.position.x + CAM_OFFSET.x * camZoom,
+      CAM_OFFSET.y * (0.88 + camZoom * 0.12),
+      player.group.position.z + CAM_OFFSET.z * camZoom,
+    );
+  }
   if (reducedMotion) {
     camera.position.copy(camTarget);
   } else {
@@ -799,6 +851,29 @@ function faceFish(actor: CritterActor): void {
   const dx = target.position.x - player.group.position.x;
   const dz = target.position.z - player.group.position.z;
   player.group.rotation.y = Math.atan2(dx, dz);
+}
+
+// Evidence / screenshot helpers: ?evidence=village|catch|dialogue|work
+const evidence = new URLSearchParams(window.location.search).get("evidence");
+if (evidence === "catch") {
+  overlay.setTool(2);
+  syncTools(2);
+  const fishActor = critters.actors.find((a) => a.def.kind === "fish" && !a.caught);
+  if (fishActor) {
+    player.group.position.set(DOCK.x, 0, DOCK.z - 0.8);
+    window.setTimeout(() => startCatchShowcase(fishActor), 400);
+  }
+} else if (evidence === "dialogue" || evidence === "work") {
+  const workNpc = NPCS.find((n) => n.id === "work") ?? NPCS[0]!;
+  player.group.position.set(workNpc.position.x, 0, workNpc.position.z + 1.6);
+  window.setTimeout(() => {
+    overlay.openDialogue(workNpc);
+    const suite = document.querySelector<HTMLButtonElement>(".dialogue-card .btn.leaf");
+    suite?.click();
+  }, 500);
+} else if (evidence === "village") {
+  player.group.position.set(1.2, 0, 8.2);
+  player.group.rotation.y = -0.35;
 }
 
 requestAnimationFrame(tick);

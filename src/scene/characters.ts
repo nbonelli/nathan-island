@@ -24,6 +24,8 @@ export type ActorHandles = {
   setBlink: (closed: boolean) => void;
   setWave: (amount: number) => void;
   setWalk: (phase: number, moving: boolean) => void;
+  /** smile | surprise | talk | neutral */
+  setFace: (mood: "neutral" | "smile" | "surprise" | "talk") => void;
 };
 
 const NPC_LOOK: Record<
@@ -36,6 +38,7 @@ const NPC_LOOK: Record<
   geoprice: { hat: "cap", backpack: "#2f7eae" },
   vetolib: { hat: "band", backpack: "#b85a78" },
   lichii: { hat: "hardhat", backpack: "#8e3a3a" },
+  work: { hat: "cap", backpack: "#3a5f8a" },
 };
 
 export function createVillager(
@@ -84,6 +87,11 @@ export function createVillager(
   const cheekR = cheekL.clone();
   cheekR.position.x = 0.22;
 
+  const mouthMat = createToonStandard("#c45c5c", uniforms, { flatShading: false });
+  const mouth = new Mesh(new SphereGeometry(0.05, 6, 5), mouthMat.material);
+  mouth.position.set(0, -0.14, 0.34);
+  mouth.scale.set(0.9, 0.35, 0.45);
+
   const eyeL = new Group();
   eyeL.position.set(-0.13, 0.02, 0.32);
   const whiteL = new Mesh(new SphereGeometry(0.09, 8, 6), eyeWhite.material);
@@ -98,7 +106,7 @@ export function createVillager(
   const leftEye = whiteL;
   const rightEye = eyeR.children[0] as Mesh;
 
-  head.add(headMesh, hair, cheekL, cheekR, eyeL, eyeR);
+  head.add(headMesh, hair, cheekL, cheekR, mouth, eyeL, eyeR);
 
   const hatKind = options.hat ?? "none";
   if (hatKind === "cap") {
@@ -190,6 +198,32 @@ export function createVillager(
     }
   };
 
+  const setFace = (mood: "neutral" | "smile" | "surprise" | "talk") => {
+    if (mood === "smile") {
+      mouth.scale.set(1.15, 0.45, 0.5);
+      mouth.position.y = -0.13;
+      cheekL.scale.setScalar(1.15);
+      cheekR.scale.setScalar(1.15);
+    } else if (mood === "surprise") {
+      mouth.scale.set(0.55, 0.7, 0.55);
+      mouth.position.y = -0.15;
+      leftEye.scale.set(1.15, 1.35, 0.7);
+      rightEye.scale.set(1.15, 1.35, 0.7);
+    } else if (mood === "talk") {
+      mouth.scale.set(0.85, 0.55 + Math.random() * 0.25, 0.5);
+      mouth.position.y = -0.14;
+      cheekL.scale.setScalar(1);
+      cheekR.scale.setScalar(1);
+    } else {
+      mouth.scale.set(0.9, 0.35, 0.45);
+      mouth.position.y = -0.14;
+      cheekL.scale.setScalar(1);
+      cheekR.scale.setScalar(1);
+      leftEye.scale.set(1, 1.15, 0.7);
+      rightEye.scale.set(1, 1.15, 0.7);
+    }
+  };
+
   return {
     group,
     body,
@@ -204,6 +238,7 @@ export function createVillager(
     setBlink,
     setWave,
     setWalk,
+    setFace,
   };
 }
 

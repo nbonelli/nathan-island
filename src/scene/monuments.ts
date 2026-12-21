@@ -11,6 +11,7 @@ import {
 } from "three";
 import { MONUMENTS, type MonumentDef, type MonumentId } from "../data/monuments";
 import { SANCTUARY } from "./layout";
+import { mergeMeshesByMaterial } from "./mergeStaticMeshes";
 import { createToonStandard } from "./materials";
 import { createStoneTexture } from "./textures";
 import type { RollingUniforms } from "./rollingWorld";
@@ -45,12 +46,17 @@ function stoneStack(uniforms: RollingUniforms): Group {
   rock.material.map = createStoneTexture("#b8a890");
   rock.material.needsUpdate = true;
   const g = new Group();
-  g.add(octagonStep(0.1, 1.05, 0.2, rock));
-  g.add(octagonStep(0.32, 0.85, 0.2, rock));
-  g.add(octagonStep(0.52, 0.65, 0.18, rock));
+  const rockParts = [
+    octagonStep(0.1, 1.05, 0.2, rock),
+    octagonStep(0.32, 0.85, 0.2, rock),
+    octagonStep(0.52, 0.65, 0.18, rock),
+  ];
+  const rockMerged = mergeMeshesByMaterial(rockParts, rock.material, rock.depth);
+  if (rockMerged) g.add(rockMerged);
 
   // Side columns / arches.
   const colMat = createToonStandard("#d0c2a4", uniforms, { roughness: 0.88 });
+  const colParts: Mesh[] = [];
   for (const side of [-1, 1]) {
     const col = new Mesh(
       new CylinderGeometry(0.08, 0.1, 1.1, 8),
@@ -58,14 +64,17 @@ function stoneStack(uniforms: RollingUniforms): Group {
     );
     col.position.set(side * 0.55, 1.05, 0);
     col.castShadow = true;
-    col.customDepthMaterial = colMat.depth;
-    g.add(col);
+    colParts.push(col);
   }
-  const arch = new Mesh(new TorusGeometry(0.55, 0.06, 8, 16, Math.PI), colMat.material);
+  const arch = new Mesh(
+    new TorusGeometry(0.55, 0.06, 8, 16, Math.PI),
+    colMat.material,
+  );
   arch.position.set(0, 1.55, 0);
   arch.rotation.z = Math.PI;
-  arch.customDepthMaterial = colMat.depth;
-  g.add(arch);
+  colParts.push(arch);
+  const colMerged = mergeMeshesByMaterial(colParts, colMat.material, colMat.depth);
+  if (colMerged) g.add(colMerged);
 
   // Engraved glowing stele plate.
   const plate = createToonStandard("#e8d9b0", uniforms, {
@@ -231,24 +240,19 @@ export function createSanctuary(uniforms: RollingUniforms): {
     halo.position.y = 1.85;
     halo.scale.set(1, 1.2, 1);
 
+    // Single soft spark per stele — keeps draw calls inside budget.
     const particles: Mesh[] = [];
     const sparkMat = createToonStandard(def.accent, uniforms, {
       flatShading: false,
       rim: false,
     });
     sparkMat.material.transparent = true;
-    sparkMat.material.opacity = 0.7;
+    sparkMat.material.opacity = 0.65;
     sparkMat.material.depthWrite = false;
-    for (let p = 0; p < 5; p += 1) {
-      const spark = new Mesh(new SphereGeometry(0.04, 5, 4), sparkMat.material);
-      spark.position.set(
-        Math.cos(p) * 0.55,
-        1.85 + (p % 3) * 0.15,
-        Math.sin(p) * 0.55,
-      );
-      particles.push(spark);
-      stele.add(spark);
-    }
+    const spark = new Mesh(new SphereGeometry(0.05, 5, 4), sparkMat.material);
+    spark.position.set(0.4, 2.0, 0.2);
+    particles.push(spark);
+    stele.add(spark);
 
     stele.add(base, emblem, halo);
     group.add(stele);

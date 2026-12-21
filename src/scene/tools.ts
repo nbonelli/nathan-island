@@ -129,7 +129,7 @@ export function createSplashRing(uniforms: RollingUniforms): Mesh {
 }
 
 /** Star burst particles for catch showcase. */
-export function createCatchStars(uniforms: RollingUniforms, count = 10): Group {
+export function createCatchStars(uniforms: RollingUniforms, count = 6): Group {
   const g = new Group();
   g.name = "catch-stars";
   const gold = createToonStandard("#ffe08a", uniforms, {

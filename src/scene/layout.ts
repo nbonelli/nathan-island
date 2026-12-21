@@ -14,6 +14,7 @@ export const HOME_PADS: Record<string, { x: number; z: number }> = {
   geoprice: { x: -7.2, z: -7.4 },
   vetolib: { x: 7.4, z: -7.0 },
   lichii: { x: 3.6, z: -11.2 },
+  work: { x: -4.2, z: 9.4 },
 };
 
 /** Marine pier — south beach, deck extends into the ocean (+Z). */
@@ -30,6 +31,7 @@ export const PATH_NODES: Array<{ x: number; z: number }> = [
   { x: POND.x, z: POND.z - 3.2 },
   SANCTUARY,
   DOCK,
+  HOME_PADS.work!,
 ];
 
 /** Edges as pairs of PATH_NODES indices for dirt ribbons. */
@@ -45,4 +47,6 @@ export const PATH_EDGES: Array<[number, number]> = [
   [7, 9],
   [5, 6],
   [4, 6],
+  [0, 10],
+  [2, 10],
 ];

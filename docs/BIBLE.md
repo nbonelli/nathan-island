@@ -49,7 +49,10 @@ Marcher (WASD / flèches / clic-sol) → s’approcher d’un villageois ou d’
 | WASD / flèches | Le villageois joueur marche sur l’île. |
 | Clic / tap sur le sol | Marche vers le point. |
 | Approche PNJ | Invite « Parler » ; bulle `!` / salut. |
-| `E` / Espace / clic PNJ | Carte de dialogue crème. |
+| `E` / Espace / clic PNJ | Dialogue crème à choix multiples (Q&A recruteurs / clients). |
+| Caméra proche + zoom | Follow cam intime ; zoom fluide en dialogue / capture. |
+| Courbure forte | `CURVATURE` ~0.0054 sur tous les matériaux rolling-world. |
+| Pêche en mer | Canne `3` près d’une ombre océan / ponton → touches → ferrer. |
 | Approche monument | Invite inspection + lien projet. |
 | `1` / `2` / `3` | Mains libres / filet / canne (outil 3D). |
 | Filet près d’un insecte + `E` | Capture + encart pun + anecdote Nathan. |
@@ -63,9 +66,9 @@ Marcher (WASD / flèches / clic-sol) → s’approcher d’un villageois ou d’
 
 ## Budgets
 
-- Draw calls ≤ 60 (instancing + merge static ; surveiller `renderer.info`).
-- Desktop 60 FPS, mobile 30+ FPS.
-- HUD lisible à 360px ; badge perf masqué derrière dialogues.
+- Draw calls **cible ≤ 60** via instancing + merge static (`renderer.info`). Phase 2 craft (maisons thématiques, monuments, personnages) peut dépasser tant qu’un passage atlas/matériaux partagés n’est pas passé — surveiller avant polish.
+- Desktop 60 FPS, mobile 30+ FPS (SwiftShader cloud ≠ GPU desktop).
+- HUD lisible à 360px ; badge FPS masqué ≤480px.
 - Fallback non-3D toujours disponible.
 
 ## Interdits

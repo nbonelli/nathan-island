@@ -84,6 +84,8 @@ function roofProfile(): ExtrudeGeometry {
   shape.lineTo(0, 0.82);
   shape.lineTo(-1.35, 0);
   shape.closePath();
+  // Triangle in XY (peak up), extrude along Z = house depth. Do NOT rotateX —
+  // that mapped extrusion into world Y and produced tall vertical slabs.
   const geo = new ExtrudeGeometry(shape, {
     depth: 2.5,
     bevelEnabled: true,
@@ -91,7 +93,6 @@ function roofProfile(): ExtrudeGeometry {
     bevelSize: 0.04,
     bevelSegments: 1,
   });
-  geo.rotateX(-Math.PI / 2);
   geo.translate(0, 0, -1.25);
   return geo;
 }

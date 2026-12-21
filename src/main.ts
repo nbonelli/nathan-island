@@ -686,7 +686,11 @@ function tick(): void {
       player.group.position.z + Math.cos(catchShowcase.faceYaw) * 0.62,
     );
     held.rotation.set(0.45, clock.elapsedTime * 2.0, 0.1);
-    held.scale.setScalar(catchShowcase.actor.def.kind === "fish" ? 1.85 : 2.1);
+    const kind = catchShowcase.actor.def.id;
+    const fishScale = kind === "windfish" ? 1.15 : kind === "manta" ? 1.5 : 1.65;
+    held.scale.setScalar(
+      catchShowcase.actor.def.kind === "fish" ? fishScale : 1.9,
+    );
     animateHeldCritter(catchShowcase.actor, clock.elapsedTime);
     player.rightArm.rotation.x = -2.15;
     player.leftArm.rotation.x = -0.45;
@@ -904,18 +908,23 @@ if (evidence === "catch") {
 } else if (evidence === "axe") {
   const axe = easterEggs.inspectables.find((e) => e.id === "leviathan");
   if (axe) {
-    player.group.position.set(axe.position.x + 2.2, 0, axe.position.z + 2.4);
-    player.group.rotation.y = -0.7;
-    camera.position.set(axe.position.x + 3.5, 2.4, axe.position.z + 4.2);
-    camera.lookAt(axe.position.x, 1.4, axe.position.z);
+    player.group.position.set(axe.position.x + 1.8, 0, axe.position.z + 2.6);
+    player.group.rotation.y = -2.4;
+    // Close 3/4 on the axe planted in the trunk (+Z face).
+    camera.position.set(axe.position.x + 0.4, 1.85, axe.position.z + 3.4);
+    camera.lookAt(axe.position.x + 0.2, 1.5, axe.position.z + 0.5);
+    window.setTimeout(
+      () => overlay.openInspect(axe.title, axe.line),
+      350,
+    );
   }
 } else if (evidence === "helldivers") {
   const flag = easterEggs.inspectables.find((e) => e.id === "helldivers");
   if (flag) {
-    player.group.position.set(flag.position.x + 2.0, 0, flag.position.z + 2.2);
-    player.group.rotation.y = -0.6;
-    camera.position.set(flag.position.x + 3.2, 2.6, flag.position.z + 4.0);
-    camera.lookAt(flag.position.x, 1.8, flag.position.z);
+    player.group.position.set(flag.position.x + 1.2, 0, flag.position.z + 2.8);
+    player.group.rotation.y = Math.PI + 0.3;
+    camera.position.set(flag.position.x + 2.4, 2.3, flag.position.z + 3.8);
+    camera.lookAt(flag.position.x + 0.4, 1.9, flag.position.z);
     window.setTimeout(
       () => overlay.openInspect(flag.title, flag.line),
       400,

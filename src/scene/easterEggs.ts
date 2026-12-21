@@ -37,10 +37,10 @@ function helldiversFlagTexture(): CanvasTexture {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas unavailable");
 
-  // Night blue / steel field
+  // Night blue / steel field — keep contrast high for SwiftShader
   const g = ctx.createLinearGradient(0, 0, 0, 320);
-  g.addColorStop(0, "#1a2740");
-  g.addColorStop(1, "#2a3548");
+  g.addColorStop(0, "#243658");
+  g.addColorStop(1, "#3a4a68");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 320);
 
@@ -220,10 +220,10 @@ function createLeviathanAxe(
   crown.position.y = 2.8;
   crown.scale.set(1, 1.2, 1);
 
-  // Axe planted at an angle into the trunk
+  // Axe planted at an angle into the trunk — facing +Z so evidence cams see it.
   const axe = new Group();
-  axe.position.set(0.35, 1.35, 0.15);
-  axe.rotation.set(0.25, 0.6, -0.85);
+  axe.position.set(0.2, 1.4, 0.62);
+  axe.rotation.set(0.15, -0.2, -1.05);
 
   const handle = new Mesh(
     new CylinderGeometry(0.035, 0.045, 1.35, 8),

@@ -157,6 +157,72 @@ body {
   z-index: 5;
 }
 
+.toolbar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.tool-btn.active {
+  background: #dcecc0;
+  border-color: #8fb35a;
+}
+
+.capture-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  color: #fff6e4;
+  font-weight: 800;
+  margin-bottom: 8px;
+  border: 3px solid #e2c48a;
+}
+
+.capture-card .dialogue-topic {
+  font-style: italic;
+}
+
+.enc-count {
+  font-weight: 800;
+  color: var(--leaf);
+}
+
+.enc-locked {
+  opacity: 0.55;
+}
+
+.encyclopedia {
+  left: 0;
+  right: auto;
+  border-left: none;
+  border-right: 4px solid #e2c48a;
+}
+
+@media (max-width: 360px) {
+  .toolbar {
+    bottom: 56px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100% - 20px);
+  }
+
+  .emote-toggle {
+    bottom: 110px;
+    right: 10px;
+  }
+
+  .hud-top {
+    flex-wrap: wrap;
+  }
+}
+
 .hint {
   bottom: 16px;
   max-width: min(520px, calc(100% - 32px));

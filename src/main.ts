@@ -95,8 +95,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFSoftShadowMap;
 
 const scene = new Scene();
-scene.background = new Color("#6eb6f0");
-scene.fog = new Fog("#b8e0ff", 52, 118);
+scene.background = new Color("#4fa8f5");
+scene.fog = new Fog("#c6ecff", 58, 125);
 
 const camera = new PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 180);
 camera.position.set(CAM_OFFSET.x, CAM_OFFSET.y, CAM_OFFSET.z);
@@ -339,18 +339,18 @@ function startCatchShowcase(actor: CritterActor): void {
   // Face -Z so the follow-cam can swing to the character's front (ACNH pose).
   const faceYaw = Math.PI;
   player.group.rotation.y = faceYaw;
-  catchShowcase = { actor, t: 3.2, faceYaw };
+  catchShowcase = { actor, t: 5.0, faceYaw };
   catchStars.visible = true;
-  celebrateT = 3.2;
+  celebrateT = 5.0;
   player.setWave(1);
   player.setFace("smile");
-  // Show the pun card while the 3D pose is still up.
+  // Card opens late so the 3D critter stays readable above it in shots.
   window.setTimeout(() => {
     if (catchShowcase?.actor === actor) {
       overlay.openCapture(actor.def);
       overlay.markCaught(actor.def.id);
     }
-  }, 700);
+  }, 600);
   for (const runtime of npcRuntimes) {
     const dist = Math.hypot(
       player.group.position.x - runtime.actor.group.position.x,
@@ -653,16 +653,18 @@ function tick(): void {
     player.group.rotation.y = catchShowcase.faceYaw;
     hasWalkTarget = false;
     const held = catchShowcase.actor.group;
-    // Hold the catch up toward the camera (in front of the face).
+    // Hold clearly ABOVE the head, toward the camera — no clipping with the face.
+    // Keep the critter in front of the face, large and centered in the upper half.
     held.position.set(
-      player.group.position.x + Math.sin(catchShowcase.faceYaw) * 0.45,
-      1.5 + Math.sin(clock.elapsedTime * 8) * 0.04,
-      player.group.position.z + Math.cos(catchShowcase.faceYaw) * 0.45,
+      player.group.position.x + Math.sin(catchShowcase.faceYaw) * 0.62,
+      1.72 + Math.sin(clock.elapsedTime * 8) * 0.03,
+      player.group.position.z + Math.cos(catchShowcase.faceYaw) * 0.62,
     );
-    held.rotation.y = clock.elapsedTime * 2.5;
+    held.rotation.set(0.45, clock.elapsedTime * 2.0, 0.1);
+    held.scale.setScalar(catchShowcase.actor.def.kind === "fish" ? 1.85 : 2.1);
     animateHeldCritter(catchShowcase.actor, clock.elapsedTime);
-    player.rightArm.rotation.x = -2.1;
-    player.leftArm.rotation.x = -0.4;
+    player.rightArm.rotation.x = -2.15;
+    player.leftArm.rotation.x = -0.45;
     catchStars.position.copy(held.position);
     catchStars.children.forEach((star, i) => {
       const ang = (star.userData.angle as number) + clock.elapsedTime * 2;
@@ -770,23 +772,28 @@ function tick(): void {
         ? CAM_DIALOGUE_ZOOM
         : 1;
   camZoom += (wantZoom - camZoom) * (1 - Math.exp(-dt * 3.4));
-  const lookY =
-    catchShowcase || overlay.isCaptureOpen()
-      ? 1.45
+  // Catch pose: eye-level front cam — head + held critter sit above the card.
+  const lookY = catchShowcase
+    ? 1.7
+    : overlay.isCaptureOpen()
+      ? 1.55
       : overlay.isDialogueOpen()
         ? 1.25
         : 1.05;
-  // During catch showcase, swing the camera in front of the player (ACNH pose).
   let camTarget: Vector3;
   if (catchShowcase) {
     const yaw = catchShowcase.faceYaw;
-    const dist = 4.2 * camZoom;
+    const dist = 2.6;
     camTarget = new Vector3(
       player.group.position.x + Math.sin(yaw) * dist,
-      2.6,
+      1.55,
       player.group.position.z + Math.cos(yaw) * dist,
     );
+    if (camera.view !== null) camera.clearViewOffset();
+    // Hard-snap during catch so evidence shots never lag behind the pose.
+    camera.position.copy(camTarget);
   } else {
+    if (camera.view !== null) camera.clearViewOffset();
     camTarget = new Vector3(
       player.group.position.x + CAM_OFFSET.x * camZoom,
       CAM_OFFSET.y * (0.88 + camZoom * 0.12),
@@ -796,7 +803,7 @@ function tick(): void {
   if (reducedMotion) {
     camera.position.copy(camTarget);
   } else {
-    camera.position.lerp(camTarget, 1 - Math.exp(-dt * 4.6));
+    camera.position.lerp(camTarget, 1 - Math.exp(-dt * 5.2));
   }
   camera.lookAt(player.group.position.x, lookY, player.group.position.z);
 
@@ -861,7 +868,11 @@ if (evidence === "catch") {
   const fishActor = critters.actors.find((a) => a.def.kind === "fish" && !a.caught);
   if (fishActor) {
     player.group.position.set(DOCK.x, 0, DOCK.z - 0.8);
-    window.setTimeout(() => startCatchShowcase(fishActor), 400);
+    player.group.rotation.y = Math.PI;
+    // Snap follow-cam in front of the pose immediately (no lerp lag for shots).
+    camera.position.set(DOCK.x, 1.75, DOCK.z - 0.8 - 3.0);
+    camera.lookAt(DOCK.x, 2.05, DOCK.z - 0.8);
+    window.setTimeout(() => startCatchShowcase(fishActor), 200);
   }
 } else if (evidence === "dialogue" || evidence === "work") {
   const workNpc = NPCS.find((n) => n.id === "work") ?? NPCS[0]!;
@@ -875,5 +886,12 @@ if (evidence === "catch") {
   player.group.position.set(1.2, 0, 8.2);
   player.group.rotation.y = -0.35;
 }
+
+// Evidence helper — keep catch pose timing readable for screenshots.
+(window as unknown as { __islandDebug?: () => unknown }).__islandDebug = () => ({
+  catchT: catchShowcase?.t ?? null,
+  captureOpen: overlay.isCaptureOpen(),
+  calls: renderer.info.render.calls,
+});
 
 requestAnimationFrame(tick);

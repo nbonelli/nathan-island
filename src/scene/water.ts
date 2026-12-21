@@ -33,10 +33,12 @@ function createWaterMaterial(
   const midC = new Color(mid);
   const deepC = new Color(deep);
 
-  applyRollingWorld(material, uniforms);
-  const prevCompile = material.onBeforeCompile;
+  applyRollingWorld(material, uniforms, { cacheKey: `water-base-${cacheTag}` });
+  const prevCompile = material.onBeforeCompile.bind(material);
+  const prevKey = material.customProgramCacheKey?.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
-    prevCompile?.(shader, renderer);
+    prevCompile(shader, renderer);
+    if (shader.fragmentShader.includes("uShallow")) return;
     shader.uniforms.uTime = timeUniform;
     shader.uniforms.uShallow = { value: shallowC };
     shader.uniforms.uMid = { value: midC };
@@ -127,7 +129,7 @@ diffuseColor.rgb = waterCol;
       );
   };
   material.customProgramCacheKey = () =>
-    `rolling-water-v2-${cacheTag}-${shallow}-${mid}-${deep}`;
+    `${prevKey?.() ?? ""}|water-v3-${cacheTag}-${shallow}-${mid}-${deep}`;
   material.needsUpdate = true;
   return material;
 }

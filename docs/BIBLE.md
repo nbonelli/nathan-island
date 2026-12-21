@@ -19,7 +19,9 @@ Marcher (WASD / flèches / clic-sol) → s’approcher d’un villageois ou d’
 | **Instancing** | Un draw call pour N copies (`InstancedMesh`). | Arbres multi-cluster, fleurs, buissons, fruits, herbe. |
 | **LOD** | Mesh plus simple au loin. | Distance culling aujourd’hui. |
 | **Distance culling** | Masquer un prop au-delà d’un rayon autour du joueur. | `CULL_DISTANCE` dans `src/scene/constants.ts`. |
-| **Rolling-world curvature** | Les sommets descendent avec le carré de la distance XZ caméra. | `uCurvature` + `uCurvatureEnabled` via `onBeforeCompile`. Touche **C**. |
+| **Rolling-world curvature** | Les sommets descendent avec le carré de la distance XZ caméra. | `uCurvature` + `uCurvatureEnabled` via `onBeforeCompile` + clé programme unique. Touche **C**. |
+| **Toon rim (flat-safe)** | Soft Fresnel edge light. | Injecter après `emissivemap_fragment` avec le `normal` fragment (pas `vNormal` — absent en `FLAT_SHADED`). |
+| **Merge static attrs** | Fusion de géométries hétérogènes. | Normaliser index / `position`+`normal`+`uv` avant `mergeGeometries`. |
 | **Wind sway** | Balancement vertex du feuillage (avec rolling-world). | `uTime` + `uWind` dans `rollingWorld.ts`. |
 | **Sky dome gradient** | Horizon chaud / zénith bleu + nuages stylisés. | `src/scene/sky.ts`. |
 | **Water depth ramp** | 3 tons eau + ripple + écume de rivage. | `src/scene/water.ts` (océan + étang). |

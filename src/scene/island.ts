@@ -52,9 +52,11 @@ function createGrassMaterial(
     rim: false,
     cacheKey: "grass-base",
   });
-  const prev = painted.material.onBeforeCompile;
+  const prev = painted.material.onBeforeCompile.bind(painted.material);
+  const prevKey = painted.material.customProgramCacheKey?.bind(painted.material);
   painted.material.onBeforeCompile = (shader, renderer) => {
-    prev?.(shader, renderer);
+    prev(shader, renderer);
+    if (shader.fragmentShader.includes("grassFbm")) return;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -113,7 +115,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.48, 0.74, 0.32), tri * 0.22);
 `,
       );
   };
-  painted.material.customProgramCacheKey = () => "rolling-grass-organic-v2";
+  painted.material.customProgramCacheKey = () =>
+    `${prevKey?.() ?? ""}|grass-organic-v3`;
   painted.material.needsUpdate = true;
   return painted;
 }
@@ -269,12 +272,14 @@ export function createIsland(uniforms: RollingUniforms): IslandHandles {
   ground.castShadow = false;
   ground.name = "ground";
 
+  // Closed low skirt — open tall cylinders caused vertical horizon bands.
   const cliff = new Mesh(
-    new CylinderGeometry(ISLAND_RADIUS, ISLAND_RADIUS + 0.6, 1.6, 48, 1, true),
+    new CylinderGeometry(ISLAND_RADIUS, ISLAND_RADIUS + 0.35, 0.85, 48, 1, false),
     dirt.material,
   );
   paintRolling(cliff, dirt.material, dirt.depth);
-  cliff.position.y = -0.8;
+  cliff.position.y = -0.42;
+  cliff.castShadow = false;
 
   const beachGeo = new RingGeometry(ISLAND_RADIUS - 0.15, BEACH_RADIUS, 72);
   beachGeo.rotateX(-Math.PI / 2);

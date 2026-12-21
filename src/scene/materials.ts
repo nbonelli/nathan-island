@@ -9,9 +9,9 @@ import { applyRollingWorld, type RollingUniforms } from "./rollingWorld";
 export type ToonExtras = {
   roughness?: number;
   flatShading?: boolean;
-  /** Soft Fresnel rim (ACNH daylight edge light). Default on. */
   rim?: boolean;
   rimColor?: string;
+  wind?: boolean;
   cacheKey?: string;
 };
 
@@ -23,34 +23,11 @@ function hexToVec3(hex: string): string {
   return `${r.toFixed(3)}, ${g.toFixed(3)}, ${b.toFixed(3)}`;
 }
 
-/** Soft view-space Fresnel rim on characters / props. */
-export function applyRimLighting(
-  material: MeshStandardMaterial,
-  rimColor = "#ffe8c8",
-  strength = 0.28,
-): void {
-  const prev = material.onBeforeCompile;
-  const rimKey = material.customProgramCacheKey?.() ?? "mat";
-  material.onBeforeCompile = (shader, renderer) => {
-    prev?.(shader, renderer);
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-vec3 uRimColor = vec3(${hexToVec3(rimColor)});
-float uRimStrength = ${strength.toFixed(3)};`,
-      )
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
-float rim = pow(1.0 - max(0.0, dot(normalize(vNormal), normalize(-vViewPosition))), 2.4);
-totalEmissiveRadiance += uRimColor * rim * uRimStrength;`,
-      );
-  };
-  material.customProgramCacheKey = () => `${rimKey}-rim-${rimColor}-${strength}`;
-  material.needsUpdate = true;
-}
-
+/**
+ * Single-pass toon material. Rim uses the post-normal `normal` vector (works
+ * with FLAT_SHADED — `vNormal` is not declared in that mode on Three r187).
+ * Rolling-world is applied LAST so the project_vertex hook always sticks.
+ */
 export function createToonStandard(
   color: ColorRepresentation,
   uniforms: RollingUniforms,
@@ -62,22 +39,49 @@ export function createToonStandard(
     metalness: 0.02,
     flatShading: extras?.flatShading ?? true,
   });
-  applyRollingWorld(
-    material,
-    uniforms,
-    extras?.cacheKey ? { cacheKey: extras.cacheKey } : undefined,
-  );
 
-  if (extras?.rim !== false) {
-    applyRimLighting(material, extras?.rimColor ?? "#ffe8c8", 0.22);
+  const wantRim = extras?.rim !== false;
+  const rimColor = extras?.rimColor ?? "#ffe8c8";
+  const rimStrength = 0.22;
+  const salt = extras?.cacheKey ?? `c-${String(color)}`;
+
+  if (wantRim) {
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+vec3 uRimColor = vec3(${hexToVec3(rimColor)});
+float uRimStrength = ${rimStrength.toFixed(3)};`,
+        )
+        .replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+float rim = pow(1.0 - max(0.0, dot(normalize(normal), normalize(-vViewPosition))), 2.4);
+totalEmissiveRadiance += uRimColor * rim * uRimStrength;`,
+        );
+    };
   }
 
+  applyRollingWorld(material, uniforms, {
+    wind: extras?.wind === true,
+    cacheKey: `${salt}${wantRim ? `-rim-${rimColor}` : ""}`,
+  });
+
   const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-  applyRollingWorld(
-    depth,
-    uniforms,
-    extras?.cacheKey ? { cacheKey: `${extras.cacheKey}-depth` } : undefined,
-  );
+  applyRollingWorld(depth, uniforms, {
+    wind: extras?.wind === true,
+    cacheKey: `${salt}-depth`,
+  });
 
   return { material, depth };
+}
+
+/** @deprecated Use createToonStandard — kept for call-site compatibility. */
+export function applyRimLighting(
+  material: MeshStandardMaterial,
+  _rimColor = "#ffe8c8",
+  _strength = 0.22,
+): void {
+  void material;
 }

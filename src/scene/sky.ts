@@ -14,7 +14,7 @@ export type SkyHandles = {
   };
 };
 
-/** True luminous ACNH daylight dome — azure zenith, soft horizon, drifting clouds. */
+/** Luminous ACNH daylight dome — no polar-UV streaks at the horizon. */
 export function createSkyDome(): SkyHandles {
   const uniforms = {
     uTime: { value: 0 },
@@ -80,30 +80,29 @@ void main() {
   vec3 dir = normalize(vWorldDir);
   float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
 
-  // Azure zenith → soft cyan horizon (no beige wash).
   vec3 col = mix(uHorizon, uZenith, smoothstep(0.12, 0.88, h));
-  col = mix(col, vec3(0.78, 0.93, 1.0), (1.0 - smoothstep(0.0, 0.28, h)) * 0.35);
+  col = mix(col, vec3(0.78, 0.93, 1.0), (1.0 - smoothstep(0.0, 0.28, h)) * 0.28);
 
-  // Warm sun halo (subtle, ACNH daylight).
   vec3 sunDir = normalize(uSunDir);
   float sun = pow(max(0.0, dot(dir, sunDir)), 18.0);
   float glow = pow(max(0.0, dot(dir, sunDir)), 4.0);
   col += uSunHalo * (sun * 0.85 + glow * 0.18);
 
-  // Soft white drifting clouds.
-  vec2 uv = normalize(dir.xz) * (1.35 / max(0.1, dir.y + 0.32));
-  uv.x += uTime * 0.011;
-  uv.y += uTime * 0.004;
-  float clouds = smoothstep(0.48, 0.78, fbm(uv * 2.1) * 0.7 + fbm(uv * 4.6 + 2.7) * 0.35);
-  clouds *= smoothstep(0.06, 0.42, h) * (1.0 - smoothstep(0.68, 0.96, h));
-  col = mix(col, vec3(1.0, 0.99, 0.98), clouds * 0.62);
+  // Spherical cloud UVs — no 1/y polar stretch → no vertical white bands.
+  float lon = atan(dir.z, dir.x);
+  float lat = asin(clamp(dir.y, -1.0, 1.0));
+  vec2 uv = vec2(lon * 1.1 + uTime * 0.012, lat * 2.2 + uTime * 0.003);
+  float clouds = smoothstep(0.52, 0.82, fbm(uv * 1.8) * 0.65 + fbm(uv * 3.6 + 2.7) * 0.35);
+  // Fade clouds near horizon and zenith so the rim stays clean azure.
+  clouds *= smoothstep(0.12, 0.38, h) * (1.0 - smoothstep(0.72, 0.95, h));
+  col = mix(col, vec3(1.0, 0.99, 0.98), clouds * 0.5);
 
   gl_FragColor = vec4(col, 1.0);
 }
 `,
   });
 
-  const mesh = new Mesh(new SphereGeometry(118, 40, 24), material);
+  const mesh = new Mesh(new SphereGeometry(140, 48, 28), material);
   mesh.frustumCulled = false;
   mesh.castShadow = false;
   mesh.receiveShadow = false;

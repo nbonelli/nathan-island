@@ -12,7 +12,7 @@ import { NPCS } from "../data/npcs";
 import { BEACH_RADIUS, CULL_DISTANCE, ISLAND_RADIUS } from "./constants";
 import { DOCK, HOME_PADS, POND, SANCTUARY } from "./layout";
 import { createToonStandard } from "./materials";
-import { applyRollingWorld, type RollingUniforms } from "./rollingWorld";
+import type { RollingUniforms } from "./rollingWorld";
 import { mulberry32 } from "./rng";
 import { createBarkTexture } from "./textures";
 
@@ -64,20 +64,15 @@ function softLeafMaterial(
   const painted = createToonStandard(color, uniforms, {
     flatShading: false,
     roughness: 0.78,
-  });
-  // Re-apply with wind after createToonStandard's rolling pass.
-  applyRollingWorld(painted.material, uniforms, {
     wind: true,
-    cacheKey: `leaf-wind-${color}`,
-  });
-  applyRollingWorld(painted.depth, uniforms, {
-    wind: true,
-    cacheKey: `leaf-wind-depth-${color}`,
+    cacheKey: `leaf-${color}`,
   });
 
-  const prev = painted.material.onBeforeCompile;
+  const prev = painted.material.onBeforeCompile.bind(painted.material);
+  const prevKey = painted.material.customProgramCacheKey?.bind(painted.material);
   painted.material.onBeforeCompile = (shader, renderer) => {
-    prev?.(shader, renderer);
+    prev(shader, renderer);
+    if (shader.fragmentShader.includes("uLeafCool")) return;
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
@@ -97,7 +92,8 @@ diffuseColor.rgb = mix(uLeafCool, diffuseColor.rgb, 0.45 + top * 0.55);
 `,
       );
   };
-  painted.material.customProgramCacheKey = () => `leaf-paint-${color}`;
+  painted.material.customProgramCacheKey = () =>
+    `${prevKey?.() ?? ""}|leaf-paint-${color}`;
   painted.material.needsUpdate = true;
   return painted;
 }
@@ -136,16 +132,19 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   const leafWarm = softLeafMaterial("#57a83e", uniforms, "#2f6e3a");
   const leafBright = softLeafMaterial("#6fbf45", uniforms, "#3a7a3c");
   const firLeaf = softLeafMaterial("#2f6e3a", uniforms, "#1f4a2c");
-  const flowerA = createToonStandard("#f2c14e", uniforms);
-  applyRollingWorld(flowerA.material, uniforms, { wind: true, cacheKey: "flower-a" });
-  applyRollingWorld(flowerA.depth, uniforms, { wind: true, cacheKey: "flower-a-d" });
-  const flowerB = createToonStandard("#f08aa0", uniforms);
-  applyRollingWorld(flowerB.material, uniforms, { wind: true, cacheKey: "flower-b" });
-  applyRollingWorld(flowerB.depth, uniforms, { wind: true, cacheKey: "flower-b-d" });
+  const flowerA = createToonStandard("#f2c14e", uniforms, {
+    wind: true,
+    cacheKey: "flower-a",
+  });
+  const flowerB = createToonStandard("#f08aa0", uniforms, {
+    wind: true,
+    cacheKey: "flower-b",
+  });
   const bush = softLeafMaterial("#4f9a3c", uniforms, "#2d6232");
-  const grass = createToonStandard("#6aaa3a", uniforms);
-  applyRollingWorld(grass.material, uniforms, { wind: true, cacheKey: "grass-w" });
-  applyRollingWorld(grass.depth, uniforms, { wind: true, cacheKey: "grass-w-d" });
+  const grass = createToonStandard("#6aaa3a", uniforms, {
+    wind: true,
+    cacheKey: "grass-w",
+  });
   const orange = createToonStandard("#f08a2c", uniforms, { flatShading: false });
   const apple = createToonStandard("#d94a4a", uniforms, { flatShading: false });
   const peach = createToonStandard("#f2a6b8", uniforms, { flatShading: false });

@@ -1,10 +1,16 @@
 import {
   BoxGeometry,
+  CanvasTexture,
   ConeGeometry,
   CylinderGeometry,
+  ExtrudeGeometry,
   Group,
+  LatheGeometry,
   Mesh,
+  Shape,
   SphereGeometry,
+  SRGBColorSpace,
+  Vector2,
   Vector3,
 } from "three";
 import { CRITTERS, type CritterDef, type CritterId } from "../data/critters";
@@ -218,49 +224,144 @@ function fishMesh(def: CritterDef, uniforms: RollingUniforms): Group {
   const parts: Mesh[] = [];
 
   if (def.id === "windfish") {
-    // Wind Fish — blue-grey whale, pale belly, white/gold wings, striped headband.
-    const body = new Mesh(new SphereGeometry(0.28, 14, 10), bodyMat.material);
-    body.scale.set(1.5, 0.85, 1.0);
-    const under = new Mesh(new SphereGeometry(0.22, 12, 8), belly.material);
-    under.scale.set(1.35, 0.55, 0.85);
-    under.position.y = -0.08;
-    const head = new Mesh(new SphereGeometry(0.16, 10, 8), bodyMat.material);
-    head.position.set(0.32, 0.04, 0);
-    const wingMat = createToonStandard("#f5f0e6", uniforms, {
-      flatShading: false,
-    });
-    const gold = createToonStandard("#e8c86a", uniforms, { flatShading: false });
-    const wingL = new Mesh(new ConeGeometry(0.22, 0.7, 5), wingMat.material);
-    wingL.rotation.set(0.3, 0, Math.PI / 2);
-    wingL.position.set(0.05, 0.18, 0.28);
-    wingL.scale.set(0.45, 0.25, 1);
-    const wingR = wingL.clone();
-    wingR.position.z = -0.28;
-    wingR.rotation.x = -0.3;
-    const tipL = new Mesh(new SphereGeometry(0.05, 6, 5), gold.material);
-    tipL.position.set(0.05, 0.22, 0.55);
-    const tipR = tipL.clone();
-    tipR.position.z = -0.55;
-    // Striped headband red/yellow/blue wrapping the brow (visible in catch pose).
-    for (const [i, col] of (["#d94a4a", "#f0d878", "#3d7ea6"] as const).entries()) {
-      const band = createToonStandard(col, uniforms, { flatShading: false });
-      const stripe = new Mesh(
-        new BoxGeometry(0.055, 0.06, 0.34),
-        band.material,
-      );
-      stripe.position.set(0.34 + i * 0.048, 0.14, 0);
-      stripe.rotation.z = -0.15;
-      g.add(stripe);
+    // Wind Fish (Link's Awakening) — smooth LatheGeometry periwinkle whale, cream belly,
+    // sculpted white/gold feathered wings, wrapped red/yellow/blue striped headband, glossy eyes, curved fluke.
+    const whalePts = [
+      new Vector2(0.01, -0.58), // tail peduncle tip
+      new Vector2(0.055, -0.44),
+      new Vector2(0.11, -0.28),
+      new Vector2(0.19, -0.10),
+      new Vector2(0.245, 0.08), // plump mid-body
+      new Vector2(0.26, 0.24),  // broad forehead
+      new Vector2(0.22, 0.38),
+      new Vector2(0.13, 0.46),
+      new Vector2(0.01, 0.50),  // rounded nose
+    ];
+    const whaleGeo = new LatheGeometry(whalePts, 24);
+    whaleGeo.rotateZ(-Math.PI / 2); // +X = nose, -X = tail
+    const body = new Mesh(whaleGeo, bodyMat.material);
+    body.scale.set(1.0, 0.92, 0.88);
+    body.castShadow = true;
+
+    // Smooth cream ventral belly
+    const bellyGeo = new LatheGeometry(whalePts, 20);
+    bellyGeo.rotateZ(-Math.PI / 2);
+    const under = new Mesh(bellyGeo, belly.material);
+    under.scale.set(0.92, 0.58, 0.78);
+    under.position.set(0.02, -0.095, 0);
+
+    // Striped red/yellow/blue headband wrapped snugly around the forehead (NO floating boxes!)
+    const bandCanvas = document.createElement("canvas");
+    bandCanvas.width = 256;
+    bandCanvas.height = 64;
+    const bctx = bandCanvas.getContext("2d");
+    if (bctx) {
+      const stripes = ["#e04646", "#f7d44c", "#2d74c4", "#f7d44c", "#e04646", "#2d74c4"];
+      const sw = 256 / stripes.length;
+      stripes.forEach((col, idx) => {
+        bctx.fillStyle = col;
+        bctx.fillRect(idx * sw, 0, sw + 1, 64);
+      });
+      bctx.fillStyle = "#ffe888";
+      bctx.fillRect(0, 0, 256, 6);
+      bctx.fillRect(0, 58, 256, 6);
     }
-    const fluke = new Mesh(new ConeGeometry(0.18, 0.35, 5), bodyMat.material);
-    fluke.rotation.z = Math.PI / 2;
-    fluke.position.set(-0.48, 0.02, 0);
-    fluke.scale.set(0.5, 1, 1.4);
-    const eyeL = new Mesh(new SphereGeometry(0.035, 6, 5), eyeWhite.material);
-    eyeL.position.set(0.38, 0.08, 0.1);
-    const pupL = new Mesh(new SphereGeometry(0.018, 5, 4), pupil.material);
-    pupL.position.set(0.4, 0.08, 0.12);
-    g.add(body, under, head, wingL, wingR, tipL, tipR, fluke, eyeL, pupL);
+    const bandTex = new CanvasTexture(bandCanvas);
+    bandTex.colorSpace = SRGBColorSpace;
+    bandTex.needsUpdate = true;
+    const headbandMat = createToonStandard("#ffffff", uniforms, {
+      flatShading: false,
+      roughness: 0.65,
+      rim: false,
+      cacheKey: "windfish-headband",
+    });
+    headbandMat.material.map = bandTex;
+    headbandMat.material.emissive.set("#ffffff");
+    headbandMat.material.emissiveMap = bandTex;
+    headbandMat.material.emissiveIntensity = 0.22;
+    headbandMat.material.needsUpdate = true;
+    const headband = new Mesh(
+      new CylinderGeometry(0.254, 0.266, 0.105, 24, 1, true),
+      headbandMat.material,
+    );
+    headband.rotation.z = Math.PI / 2 - 0.08;
+    headband.position.set(0.23, 0.01, 0);
+    headband.scale.set(0.96, 1.0, 0.91);
+
+    // Sculpted white & gold feathered wings (ExtrudeGeometry)
+    const wingMat = createToonStandard("#fffdf7", uniforms, {
+      flatShading: false,
+      roughness: 0.55,
+      rimColor: "#fff4cc",
+      rimStrength: 0.12,
+    });
+    const gold = createToonStandard("#f0c84b", uniforms, {
+      flatShading: false,
+      roughness: 0.35,
+      metalness: 0.25,
+    });
+    const wingShape = new Shape();
+    wingShape.moveTo(0, 0);
+    wingShape.quadraticCurveTo(0.18, 0.14, 0.42, 0.24);
+    wingShape.quadraticCurveTo(0.64, 0.30, 0.72, 0.14);
+    wingShape.quadraticCurveTo(0.60, 0.04, 0.52, -0.02);
+    wingShape.quadraticCurveTo(0.40, -0.10, 0.26, -0.08);
+    wingShape.quadraticCurveTo(0.14, -0.14, 0.0, -0.06);
+    wingShape.closePath();
+    const wingGeo = new ExtrudeGeometry(wingShape, {
+      depth: 0.028,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.012,
+      bevelSegments: 2,
+    });
+    wingGeo.translate(0, 0, -0.014);
+
+    const wingL = new Mesh(wingGeo, wingMat.material);
+    wingL.position.set(0.06, 0.12, 0.16);
+    wingL.rotation.set(0.45, -Math.PI / 2 + 0.15, 0.18);
+    const wingR = new Mesh(wingGeo, wingMat.material);
+    wingR.position.set(0.06, 0.12, -0.16);
+    wingR.rotation.set(-0.45, Math.PI / 2 - 0.15, -0.18);
+
+    // Golden wing-shoulder crests
+    const goldTrimL = new Mesh(new SphereGeometry(0.055, 8, 6), gold.material);
+    goldTrimL.scale.set(1.8, 0.65, 0.8);
+    goldTrimL.position.set(0.08, 0.15, 0.24);
+    const goldTrimR = goldTrimL.clone();
+    goldTrimR.position.z = -0.24;
+
+    // Graceful twin-lobe curved whale fluke tail (ExtrudeGeometry)
+    const flukeShape = new Shape();
+    flukeShape.moveTo(0, 0);
+    flukeShape.quadraticCurveTo(-0.08, 0.14, -0.18, 0.22);
+    flukeShape.quadraticCurveTo(-0.14, 0.06, -0.09, 0);
+    flukeShape.quadraticCurveTo(-0.14, -0.06, -0.18, -0.22);
+    flukeShape.quadraticCurveTo(-0.08, -0.14, 0, 0);
+    const flukeGeo = new ExtrudeGeometry(flukeShape, {
+      depth: 0.025,
+      bevelEnabled: true,
+      bevelThickness: 0.01,
+      bevelSize: 0.01,
+      bevelSegments: 2,
+    });
+    flukeGeo.rotateX(Math.PI / 2);
+    const fluke = new Mesh(flukeGeo, bodyMat.material);
+    fluke.position.set(-0.52, 0.01, 0);
+
+    // Glossy eyes on BOTH sides with bright white catchlights
+    const specMat = createToonStandard("#ffffff", uniforms, { flatShading: false, rim: false });
+    for (const s of [-1, 1]) {
+      const eye = new Mesh(new SphereGeometry(0.046, 10, 8), eyeWhite.material);
+      eye.position.set(0.34, 0.03, s * 0.195);
+      const pup = new Mesh(new SphereGeometry(0.028, 8, 6), pupil.material);
+      pup.position.set(0.356, 0.03, s * 0.218);
+      const glint = new Mesh(new SphereGeometry(0.011, 6, 5), specMat.material);
+      glint.position.set(0.364, 0.044, s * 0.228);
+      g.add(eye, pup, glint);
+    }
+
+    g.add(body, under, headband, wingL, wingR, goldTrimL, goldTrimR, fluke);
     parts.push(wingL, wingR, fluke);
   } else if (def.id === "manta") {
     const body = new Mesh(new SphereGeometry(0.22, 12, 8), bodyMat.material);

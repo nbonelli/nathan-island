@@ -479,3 +479,12 @@ body {
     transition: none;
   }
 }
+
+/* Hide bottom HUD chrome during capture showcase so card never overlaps buttons. */
+#app:has(.capture-card) .toolbar,
+#app:has(.capture-card) .emote-toggle,
+#app:has(.capture-card) .emote-wheel,
+#app:has(.capture-card) .controls-hint {
+  opacity: 0;
+  pointer-events: none;
+}

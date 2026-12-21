@@ -132,12 +132,19 @@ export function createSplashRing(uniforms: RollingUniforms): Mesh {
 export function createCatchStars(uniforms: RollingUniforms, count = 6): Group {
   const g = new Group();
   g.name = "catch-stars";
-  const gold = createToonStandard("#ffe08a", uniforms, {
+  const gold = createToonStandard("#ffe875", uniforms, {
     flatShading: false,
     rim: false,
   });
+  gold.material.emissive.set("#ffd040");
+  gold.material.emissiveIntensity = 0.85;
   for (let i = 0; i < count; i += 1) {
-    const star = new Mesh(new SphereGeometry(0.06, 5, 4), gold.material);
+    const star = new Group();
+    const vBar = new Mesh(new CylinderGeometry(0.008, 0.008, 0.14, 4), gold.material);
+    const hBar = new Mesh(new CylinderGeometry(0.008, 0.008, 0.14, 4), gold.material);
+    hBar.rotation.z = Math.PI / 2;
+    const core = new Mesh(new SphereGeometry(0.026, 6, 5), gold.material);
+    star.add(vBar, hBar, core);
     star.userData.angle = (i / count) * Math.PI * 2;
     star.userData.speed = 0.8 + (i % 3) * 0.2;
     g.add(star);

@@ -76,7 +76,7 @@ export const CRITTERS: CritterDef[] = [
     pun: "Elle restaure le stamina comme un repas pimenté — Restless Cricket vibes, zéro spoil Hyrule.",
     anecdote:
       "Nathan a trop couru BotW : même ses sprints agile ont une barre d’endurance mentale.",
-    color: "#5aaa3a",
+    color: "#5cd63b",
   },
   {
     id: "dorade",
@@ -94,7 +94,7 @@ export const CRITTERS: CritterDef[] = [
     pun: "Le Wind Fish de Koholint ? Non — un rêve qui compile. Réveille l’île, merge la PR.",
     anecdote:
       "Easter egg Link’s Awakening : ailes déployées, bandeau rayé, et une île entière qui tient dans un cartridge.",
-    color: "#6a8aaa",
+    color: "#6b8fd4",
   },
   {
     id: "bass",

@@ -94,20 +94,20 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = SRGBColorSpace;
 renderer.toneMapping = ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 0.94;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFSoftShadowMap;
 
 const scene = new Scene();
-scene.background = new Color("#4fa8f5");
-scene.fog = new Fog("#c6ecff", 58, 125);
+scene.background = new Color("#3a98f2");
+scene.fog = new Fog("#b8e6ff", 65, 138);
 
 const camera = new PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 180);
 camera.position.set(CAM_OFFSET.x, CAM_OFFSET.y, CAM_OFFSET.z);
 let camZoom = 1;
 
-const hemi = new HemisphereLight("#c8e8ff", "#6f9a4a", 1.18);
-const sun = new DirectionalLight("#fff4d4", 1.68);
+const hemi = new HemisphereLight("#d8f0ff", "#5c9e3c", 0.72);
+const sun = new DirectionalLight("#fff3d6", 1.18);
 sun.position.set(18, 26, 12);
 sun.castShadow = true;
 sun.shadow.mapSize.set(512, 512);
@@ -119,7 +119,7 @@ sun.shadow.camera.top = SHADOW_EXTENT;
 sun.shadow.camera.bottom = -SHADOW_EXTENT;
 sun.shadow.bias = -0.0008;
 sun.shadow.normalBias = 0.03;
-scene.add(hemi, sun, sun.target, new AmbientLight("#fff1d6", 0.22));
+scene.add(hemi, sun, sun.target, new AmbientLight("#fff6e4", 0.14));
 
 const rolling = createRollingUniforms();
 rolling.uCurvature.value = CURVATURE;
@@ -683,13 +683,18 @@ function tick(): void {
     // Hold clearly ABOVE the head, toward the camera — no clipping with the face.
     // Keep the critter in front of the face, large and centered in the upper half.
     held.position.set(
-      player.group.position.x + Math.sin(catchShowcase.faceYaw) * 0.62,
-      1.72 + Math.sin(clock.elapsedTime * 8) * 0.03,
-      player.group.position.z + Math.cos(catchShowcase.faceYaw) * 0.62,
+      player.group.position.x + Math.sin(catchShowcase.faceYaw) * 0.42,
+      2.18 + Math.sin(clock.elapsedTime * 5) * 0.035,
+      player.group.position.z + Math.cos(catchShowcase.faceYaw) * 0.42,
     );
-    held.rotation.set(0.45, clock.elapsedTime * 2.0, 0.1);
+    // Face Wind Fish head (+X) 3/4 toward the camera so eyes, striped headband & wings shine!
+    held.rotation.set(
+      0.10,
+      catchShowcase.faceYaw - Math.PI * 0.34 + Math.sin(clock.elapsedTime * 1.2) * 0.14,
+      0.06,
+    );
     const kind = catchShowcase.actor.def.id;
-    const fishScale = kind === "windfish" ? 1.15 : kind === "manta" ? 1.5 : 1.65;
+    const fishScale = kind === "windfish" ? 1.28 : kind === "manta" ? 1.45 : 1.6;
     held.scale.setScalar(
       catchShowcase.actor.def.kind === "fish" ? fishScale : 1.9,
     );
@@ -809,9 +814,9 @@ function tick(): void {
   camZoom += (wantZoom - camZoom) * (1 - Math.exp(-dt * 3.4));
   // Catch pose: eye-level front cam — head + held critter sit above the card.
   const lookY = catchShowcase
-    ? 1.7
+    ? 1.55
     : overlay.isCaptureOpen()
-      ? 1.55
+      ? 1.5
       : overlay.isDialogueOpen()
         ? 1.25
         : 1.05;
@@ -820,10 +825,10 @@ function tick(): void {
     let camTarget: Vector3;
     if (catchShowcase) {
       const yaw = catchShowcase.faceYaw;
-      const dist = 2.6;
+      const dist = 3.25;
       camTarget = new Vector3(
         player.group.position.x + Math.sin(yaw) * dist,
-        1.55,
+        2.12,
         player.group.position.z + Math.cos(yaw) * dist,
       );
       if (camera.view !== null) camera.clearViewOffset();
@@ -909,8 +914,8 @@ if (evidence === "catch") {
   if (fishActor) {
     player.group.position.set(DOCK.x, 0, DOCK.z - 0.8);
     player.group.rotation.y = Math.PI;
-    camera.position.set(DOCK.x, 1.55, DOCK.z - 0.8 - 2.6);
-    camera.lookAt(DOCK.x, 1.7, DOCK.z - 0.8);
+    camera.position.set(DOCK.x, 2.12, DOCK.z - 0.8 - 3.25);
+    camera.lookAt(DOCK.x, 1.55, DOCK.z - 0.8);
     window.setTimeout(() => startCatchShowcase(fishActor), 200);
   }
 } else if (evidence === "axe") {
@@ -919,9 +924,9 @@ if (evidence === "catch") {
     evidenceCamLock = true;
     player.group.position.set(axe.position.x + 2.4, 0, axe.position.z + 3.4);
     player.group.rotation.y = -2.5;
-    // Elevated 3/4 on the axe — avoid foliage / rolling-world ground fill.
-    camera.position.set(axe.position.x + 1.1, 2.35, axe.position.z + 3.6);
-    camera.lookAt(axe.position.x + 0.15, 1.45, axe.position.z + 0.45);
+    // Clean unobstructed 3/4 close-up on the full Leviathan Axe (blade, runes, haft & pommel)
+    camera.position.set(axe.position.x + 2.15, 2.02, axe.position.z + 3.15);
+    camera.lookAt(axe.position.x + 0.68, 1.68, axe.position.z + 0.30);
     window.setTimeout(
       () => overlay.openInspect(axe.title, axe.line),
       350,
@@ -933,9 +938,9 @@ if (evidence === "catch") {
     evidenceCamLock = true;
     player.group.position.set(flag.position.x + 1.6, 0, flag.position.z + 3.2);
     player.group.rotation.y = Math.PI + 0.2;
-    // Pull back so flag + « Douce Liberté » sign stay clear of fir canopy.
-    camera.position.set(flag.position.x + 2.8, 2.9, flag.position.z + 5.0);
-    camera.lookAt(flag.position.x + 0.35, 1.95, flag.position.z);
+    // Unobstructed front view framing both the waving Helldivers 2 flag AND the « Douce Liberté » sign
+    camera.position.set(flag.position.x + 0.85, 2.35, flag.position.z + 4.85);
+    camera.lookAt(flag.position.x + 0.65, 1.85, flag.position.z + 0.25);
     window.setTimeout(
       () => overlay.openInspect(flag.title, flag.line),
       400,
@@ -963,16 +968,22 @@ if (evidence === "catch") {
     lichiiRuntime.called = true;
     lichiiRuntime.actor.setFace("smile");
   }
-  const nathanRuntime = npcRuntimes.find((r) => r.npc.id === "nathan");
-  if (nathanRuntime) {
-    nathanRuntime.actor.group.position.set(stage.x + 1.75, 0, stage.z - 0.45);
-    nathanRuntime.actor.group.rotation.y = -1.0;
-    nathanRuntime.noticed = true;
-    nathanRuntime.called = true;
+  const argentRuntime = npcRuntimes.find((r) => r.npc.id === "argent");
+  if (argentRuntime) {
+    argentRuntime.actor.group.position.set(stage.x + 1.65, 0, stage.z + 0.15);
+    argentRuntime.actor.group.rotation.y = -0.22;
+    argentRuntime.noticed = true;
+    argentRuntime.called = true;
+    argentRuntime.actor.setFace("smile");
   }
-  // Camera south-east of plaza, looking north toward sanctuary houses.
-  camera.position.set(stage.x + 3.6, 2.75, stage.z + 4.1);
-  camera.lookAt(stage.x + 0.25, 1.3, stage.z - 0.2);
+  // Close front-3/4 framing of player + Lichii (Arthur Morgan hat) + Argent (ginger bun & bow) with emerald grass & houses behind
+  player.group.rotation.y = 0.25;
+  if (lichiiRuntime) {
+    lichiiRuntime.actor.group.position.set(stage.x + 0.35, 0, stage.z + 0.50);
+    lichiiRuntime.actor.group.rotation.y = 0.08;
+  }
+  camera.position.set(stage.x + 0.70, 2.25, stage.z + 4.55);
+  camera.lookAt(stage.x + 0.30, 1.12, stage.z + 0.10);
 }
 
 // Evidence helper — keep catch pose timing readable for screenshots.

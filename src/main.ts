@@ -293,6 +293,7 @@ function tick(): void {
   ]);
 
   const elapsed = clock.elapsedTime;
+  rolling.uTime.value = elapsed;
   for (const u of island.timeUniforms) {
     u.value = elapsed;
   }

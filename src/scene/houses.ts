@@ -16,6 +16,7 @@ import { createToonStandard } from "./materials";
 import {
   createShingleTexture,
   createStoneTexture,
+  createStuccoTexture,
   createWoodTexture,
 } from "./textures";
 import type { RollingUniforms } from "./rollingWorld";
@@ -147,7 +148,8 @@ export function createVillageHouses(
   root.name = "houses";
 
   const wood = createToonStandard("#8a6238", uniforms);
-  wood.material.map = createWoodTexture("#8a6238");
+  wood.material.color.set("#ffffff");
+  wood.material.map = createWoodTexture("#92683d", 2, 2);
   wood.material.needsUpdate = true;
   const stone = createToonStandard("#b0a090", uniforms, { roughness: 0.92 });
   stone.material.map = createStoneTexture("#b0a090");
@@ -266,7 +268,8 @@ export function createVillageHouses(
     for (const [color, parts] of buckets) {
       const painted = makeMat(color);
       if (shingle) {
-        painted.material.map = createShingleTexture(color);
+        painted.material.color.set('#ffffff');
+        painted.material.map = createShingleTexture(color, 3, 2);
         painted.material.needsUpdate = true;
       }
       const merged = mergeMeshesByMaterial(
@@ -278,7 +281,12 @@ export function createVillageHouses(
     }
   };
 
-  flush(wallBuckets, (c) => createToonStandard(c, uniforms));
+  flush(wallBuckets, (c) => {
+    const m = createToonStandard("#ffffff", uniforms, { roughness: 0.86, cacheKey: `wall-stucco-${c}` });
+    m.material.map = createStuccoTexture(c, 2, 2);
+    m.material.needsUpdate = true;
+    return m;
+  });
   flush(roofBuckets, (c) => createToonStandard(c, uniforms, { roughness: 0.78 }), true);
   flush(trimBuckets, (c) => createToonStandard(c, uniforms));
   flush(accentBuckets, (c) => createToonStandard(c, uniforms));

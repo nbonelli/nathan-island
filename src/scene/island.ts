@@ -20,6 +20,7 @@ import { mergeMeshesByMaterial } from "./mergeStaticMeshes";
 import { createToonStandard } from "./materials";
 import type { RollingUniforms } from "./rollingWorld";
 import { createSkyDome, type SkyHandles } from "./sky";
+import { createPathTexture, createSandTexture, createWoodTexture } from "./textures";
 import { createOcean, createPond, type WaterHandles } from "./water";
 
 export type IslandHandles = {
@@ -99,8 +100,8 @@ float grassFbm(vec2 p) {
 // Soft ACNH rounded-triangle grass motif
 float acnhTrianglePattern(vec2 p) {
   vec2 cell = fract(p * 0.65) - 0.5;
-  float d = max(abs(cell.x) * 1.15 + cell.y * 0.65, -cell.y);
-  return 1.0 - smoothstep(0.14, 0.22, d);
+  float d = max(abs(cell.x) * 1.12 + cell.y * 0.65, -cell.y);
+  return 1.0 - smoothstep(0.13, 0.24, d);
 }`,
       )
       .replace(
@@ -180,8 +181,12 @@ function createDock(uniforms: RollingUniforms): Group {
   const group = new Group();
   group.position.set(DOCK.x, 0, DOCK.z);
   group.name = "marine-dock";
-  const wood = createToonStandard("#c49a62", uniforms, { roughness: 0.86 });
-  const dark = createToonStandard("#8a6238", uniforms, { roughness: 0.9 });
+  const wood = createToonStandard("#ffffff", uniforms, { roughness: 0.84, cacheKey: "dock-wood-tex" });
+  wood.material.map = createWoodTexture("#b88852", 2, 1);
+  wood.material.needsUpdate = true;
+  const dark = createToonStandard("#ffffff", uniforms, { roughness: 0.88, cacheKey: "dock-dark-tex" });
+  dark.material.map = createWoodTexture("#7c5632", 1, 2);
+  dark.material.needsUpdate = true;
   const rope = createToonStandard("#d8c49a", uniforms, { roughness: 0.92 });
 
   const woodParts: Mesh[] = [];
@@ -239,7 +244,7 @@ export function createIsland(uniforms: RollingUniforms): IslandHandles {
 
   const grass = createGrassMaterial(uniforms);
   const dirt = createToonStandard("#c4a06a", uniforms, { roughness: 0.95 });
-  const sand = createToonStandard("#f3e0a2", uniforms, {
+  const sand = createToonStandard("#ffffff", uniforms, {
     roughness: 0.88,
     rim: false,
   });
@@ -247,7 +252,11 @@ export function createIsland(uniforms: RollingUniforms): IslandHandles {
     roughness: 0.76,
     rim: false,
   });
-  const plaza = createToonStandard("#ead8ab", uniforms, { roughness: 0.88, rim: false });
+  const plaza = createToonStandard("#ffffff", uniforms, { roughness: 0.9, rim: false, cacheKey: "plaza-path-tex" });
+  plaza.material.map = createPathTexture("#e9d5a3", 4, 4);
+  plaza.material.needsUpdate = true;
+  sand.material.map = createSandTexture("#f4e0a0", 12, 12);
+  sand.material.needsUpdate = true;
   const pondRing = createToonStandard("#cbb48a", uniforms, { roughness: 0.9 });
 
   const groundGeo = new CircleGeometry(ISLAND_RADIUS, 72);

@@ -14,7 +14,7 @@ import { DOCK, HOME_PADS, POND, SANCTUARY } from "./layout";
 import { createToonStandard } from "./materials";
 import type { RollingUniforms } from "./rollingWorld";
 import { mulberry32 } from "./rng";
-import { createBarkTexture } from "./textures";
+import { createBarkTexture, createFoliageTexture } from "./textures";
 
 const dummy = new Object3D();
 
@@ -61,12 +61,14 @@ function softLeafMaterial(
   uniforms: RollingUniforms,
   underside: string,
 ): ReturnType<typeof createToonStandard> {
-  const painted = createToonStandard(color, uniforms, {
+  const painted = createToonStandard("#ffffff", uniforms, {
     flatShading: false,
-    roughness: 0.78,
+    roughness: 0.76,
     wind: true,
-    cacheKey: `leaf-${color}`,
+    cacheKey: `leaf-tex-${color}`,
   });
+  painted.material.map = createFoliageTexture(color, 2, 2);
+  painted.material.needsUpdate = true;
 
   const prev = painted.material.onBeforeCompile.bind(painted.material);
   const prevKey = painted.material.customProgramCacheKey?.bind(painted.material);

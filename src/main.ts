@@ -962,6 +962,13 @@ if (evidence === "catch") {
     const suite = document.querySelector<HTMLButtonElement>(".dialogue-card .btn.leaf");
     suite?.click();
   }, 500);
+} else if (evidence === "pier") {
+  evidenceCamLock = true;
+  player.group.position.set(DOCK.x + 0.55, 0, DOCK.z + 1.8);
+  player.group.rotation.y = 0.35;
+  player.setFace("smile");
+  camera.position.set(DOCK.x - 5.2, 4.1, DOCK.z - 0.8);
+  camera.lookAt(DOCK.x + 1.6, -0.35, DOCK.z + 8.5);
 } else if (evidence === "human") {
   evidenceCamLock = true;
   player.group.position.set(1.65, 0, -2.1);
@@ -973,10 +980,10 @@ if (evidence === "catch") {
   const shrine = easterEggs.inspectables.find((e) => e.id === "crucifix");
   if (shrine) {
     evidenceCamLock = true;
-    player.group.position.set(shrine.position.x - 1.35, 0, shrine.position.z + 1.85);
-    player.group.rotation.y = 2.55;
-    camera.position.set(shrine.position.x - 2.35, 1.85, shrine.position.z + 3.45);
-    camera.lookAt(shrine.position.x + 0.15, 0.72, shrine.position.z - 0.05);
+    player.group.position.set(shrine.position.x - 1.75, 0, shrine.position.z + 0.45);
+    player.group.rotation.y = 1.15;
+    camera.position.set(shrine.position.x - 1.25, 1.65, shrine.position.z + 3.15);
+    camera.lookAt(shrine.position.x + 0.08, 0.58, shrine.position.z - 0.05);
     window.setTimeout(
       () => overlay.openInspect(shrine.title, shrine.line),
       350,

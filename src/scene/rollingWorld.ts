@@ -35,7 +35,7 @@ transformed += vec3(
 
 export function createRollingUniforms(): RollingUniforms {
   return {
-    uCurvature: { value: 0.00185 },
+    uCurvature: { value: 0.0054 },
     uCurvatureEnabled: { value: 1 },
     uTime: { value: 0 },
     uWind: { value: 0.22 },

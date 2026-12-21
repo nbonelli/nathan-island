@@ -28,6 +28,8 @@ import {
 } from "./game/npcBehaviors";
 import { createNpcActor, createVillager } from "./scene/characters";
 import {
+  CAM_CATCH_ZOOM,
+  CAM_DIALOGUE_ZOOM,
   CAM_OFFSET,
   CURVATURE,
   NPC_RADIUS,
@@ -81,8 +83,9 @@ const scene = new Scene();
 scene.background = new Color("#8ec8ea");
 scene.fog = new Fog("#f0d2a4", 48, 105);
 
-const camera = new PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 180);
+const camera = new PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 180);
 camera.position.set(CAM_OFFSET.x, CAM_OFFSET.y, CAM_OFFSET.z);
+let camZoom = 1;
 
 const hemi = new HemisphereLight("#ffe2b0", "#6f9a4a", 1.12);
 const sun = new DirectionalLight("#fff0c8", 1.62);
@@ -546,17 +549,24 @@ function tick(): void {
     });
   }
 
+  const wantZoom = overlay.isCaptureOpen()
+    ? CAM_CATCH_ZOOM
+    : overlay.isDialogueOpen()
+      ? CAM_DIALOGUE_ZOOM
+      : 1;
+  camZoom += (wantZoom - camZoom) * (1 - Math.exp(-dt * 3.4));
+  const lookY = overlay.isCaptureOpen() ? 1.45 : overlay.isDialogueOpen() ? 1.25 : 1.05;
   const camTarget = new Vector3(
-    player.group.position.x + CAM_OFFSET.x,
-    CAM_OFFSET.y,
-    player.group.position.z + CAM_OFFSET.z,
+    player.group.position.x + CAM_OFFSET.x * camZoom,
+    CAM_OFFSET.y * (0.88 + camZoom * 0.12),
+    player.group.position.z + CAM_OFFSET.z * camZoom,
   );
   if (reducedMotion) {
     camera.position.copy(camTarget);
   } else {
-    camera.position.lerp(camTarget, 1 - Math.exp(-dt * 4.2));
+    camera.position.lerp(camTarget, 1 - Math.exp(-dt * 4.6));
   }
-  camera.lookAt(player.group.position.x, 1.1, player.group.position.z);
+  camera.lookAt(player.group.position.x, lookY, player.group.position.z);
 
   sun.target.position.copy(player.group.position);
   sun.position.set(

@@ -176,13 +176,19 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 64px;
-  height: 64px;
+  min-width: 4.5rem;
+  width: auto;
+  height: auto;
+  padding: 0.55rem 0.85rem;
   border-radius: 18px;
   color: #fff6e4;
   font-weight: 800;
+  font-size: 0.85rem;
+  line-height: 1.1;
+  white-space: nowrap;
   margin-bottom: 8px;
   border: 3px solid #e2c48a;
+  box-sizing: border-box;
 }
 
 .capture-card .dialogue-topic {
@@ -205,24 +211,6 @@ body {
   border-right: 4px solid #e2c48a;
 }
 
-@media (max-width: 360px) {
-  .toolbar {
-    bottom: 56px;
-    flex-wrap: wrap;
-    justify-content: center;
-    max-width: calc(100% - 20px);
-  }
-
-  .emote-toggle {
-    bottom: 110px;
-    right: 10px;
-  }
-
-  .hud-top {
-    flex-wrap: wrap;
-  }
-}
-
 .hint {
   bottom: 16px;
   max-width: min(520px, calc(100% - 32px));
@@ -230,6 +218,92 @@ body {
 
 .perf {
   bottom: 52px;
+}
+
+/* Mobile ≤480px: stack bottom chrome so tools / emotes / FPS never overlap. */
+@media (max-width: 480px) {
+  .hud-top {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .toolbar {
+    left: 10px;
+    right: auto;
+    bottom: 10px;
+    transform: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    max-width: 7.5rem;
+  }
+
+  .toolbar .tool-btn {
+    justify-content: center;
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  .emote-toggle {
+    right: 10px;
+    bottom: 10px;
+    left: auto;
+    font-size: 0.78rem;
+    padding: 7px 10px;
+  }
+
+  .emote-wheel {
+    right: 10px;
+    bottom: 52px;
+  }
+
+  .hint {
+    left: 10px;
+    right: 10px;
+    /* Sit above the tool column without colliding with emotes. */
+    bottom: 132px;
+    max-width: none;
+    font-size: 0.7rem;
+  }
+
+  .perf {
+    /* Hide FPS badge on narrow viewports — frees the bottom chrome. */
+    display: none !important;
+  }
+
+  .prompt {
+    bottom: 168px;
+    max-width: calc(100% - 24px);
+    font-size: 0.85rem;
+  }
+
+  .capture-badge {
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .toolbar {
+    max-width: 6.8rem;
+  }
+
+  .toolbar .tool-btn {
+    font-size: 0.72rem;
+    padding: 6px 8px;
+  }
+
+  .hint {
+    bottom: 124px;
+  }
+
+  .prompt {
+    bottom: 156px;
+  }
 }
 
 .dialogue {
@@ -335,20 +409,9 @@ body {
 }
 
 @media (max-width: 360px) {
-  .hud-top {
-    padding: 10px;
-  }
-
   .brand,
   .btn {
-    font-size: 0.9rem;
-  }
-
-  .hint,
-  .perf {
-    left: 10px;
-    right: 10px;
-    max-width: none;
+    font-size: 0.86rem;
   }
 
   .dialogue-card {

@@ -6,6 +6,7 @@ import {
   Color,
   DirectionalLight,
   Fog,
+  Group,
   HemisphereLight,
   PCFSoftShadowMap,
   PerspectiveCamera,
@@ -18,6 +19,12 @@ import {
 } from "three";
 import { NPCS, type NpcDefinition } from "./data/npcs";
 import { createInput, readMoveAxes } from "./game/input";
+import {
+  broadcastPlayerEmote,
+  createNpcRuntimes,
+  updateNpcBehaviors,
+  type EmoteKind,
+} from "./game/npcBehaviors";
 import { createNpcActor, createVillager } from "./scene/characters";
 import {
   CAM_OFFSET,
@@ -33,6 +40,7 @@ import {
   updateContactShadows,
 } from "./scene/contactShadows";
 import { createIsland } from "./scene/island";
+import { HOME_PADS } from "./scene/layout";
 import {
   createRollingUniforms,
   setRollingWorldEnabled,
@@ -98,8 +106,21 @@ const npcActors = NPCS.map((npc) => {
   return { npc, actor };
 });
 
+const emoteLayer = new Group();
+emoteLayer.name = "emotes";
+scene.add(emoteLayer);
+
+const npcRuntimes = createNpcRuntimes(npcActors, (id) => {
+  const pad = HOME_PADS[id];
+  if (pad) return pad;
+  const npc = NPCS.find((entry) => entry.id === id);
+  return { x: npc?.position.x ?? 0, z: npc?.position.z ?? 0 };
+});
+
 const contactShadows = createContactShadows(1 + npcActors.length, rolling);
 scene.add(contactShadows);
+
+let playerBlinkT = 2.5;
 
 const overlay = mountOverlay(app);
 const input = createInput(canvas);
@@ -118,13 +139,13 @@ let fpsFrames = 0;
 function nearestNpc(): NpcDefinition | null {
   let best: NpcDefinition | null = null;
   let bestDist = TALK_RADIUS;
-  for (const npc of NPCS) {
+  for (const runtime of npcRuntimes) {
     const dist = Math.hypot(
-      player.group.position.x - npc.position.x,
-      player.group.position.z - npc.position.z,
+      player.group.position.x - runtime.actor.group.position.x,
+      player.group.position.z - runtime.actor.group.position.z,
     );
     if (dist < bestDist) {
-      best = npc;
+      best = runtime.npc;
       bestDist = dist;
     }
   }
@@ -139,8 +160,12 @@ function clampToIsland(x: number, z: number): { x: number; z: number } {
 }
 
 function blockedByNpc(x: number, z: number): boolean {
-  return NPCS.some(
-    (npc) => Math.hypot(x - npc.position.x, z - npc.position.z) < NPC_RADIUS,
+  return npcRuntimes.some(
+    (runtime) =>
+      Math.hypot(
+        x - runtime.actor.group.position.x,
+        z - runtime.actor.group.position.z,
+      ) < NPC_RADIUS,
   );
 }
 
@@ -168,6 +193,22 @@ function tick(): void {
     curveEnabled = !curveEnabled;
     setRollingWorldEnabled(rolling, curveEnabled);
     overlay.setCurveLabel(curveEnabled);
+  }
+
+  if (input.consumeEmote() && !overlay.isDialogueOpen()) {
+    overlay.toggleEmoteWheel();
+  }
+
+  const pickedEmote = overlay.consumePlayerEmote();
+  if (pickedEmote) {
+    broadcastPlayerEmote(
+      npcRuntimes,
+      pickedEmote as EmoteKind,
+      emoteLayer,
+      player.group.position,
+    );
+    player.setWave(1);
+    window.setTimeout(() => player.setWave(0), 700);
   }
 
   const nearby = nearestNpc();
@@ -250,6 +291,18 @@ function tick(): void {
     if (playerLift < 0.002) playerLift = 0;
   }
   player.group.position.y = playerLift;
+  player.setWalk(playerWalkPhase, moving);
+
+  playerBlinkT -= dt;
+  if (playerBlinkT <= 0) {
+    player.setBlink(true);
+    window.setTimeout(() => player.setBlink(false), 90);
+    playerBlinkT = 2.4 + Math.random() * 2.6;
+  }
+
+  for (const runtime of npcRuntimes) {
+    updateNpcBehaviors(runtime, dt, player.group.position, emoteLayer, overlay.root);
+  }
 
   const camTarget = new Vector3(
     player.group.position.x + CAM_OFFSET.x,
@@ -285,10 +338,10 @@ function tick(): void {
       z: player.group.position.z,
       lift: playerLift,
     },
-    ...npcActors.map((entry) => ({
-      x: entry.actor.group.position.x,
-      z: entry.actor.group.position.z,
-      lift: 0,
+    ...npcRuntimes.map((runtime) => ({
+      x: runtime.actor.group.position.x,
+      z: runtime.actor.group.position.z,
+      lift: runtime.actor.group.position.y,
     })),
   ]);
 

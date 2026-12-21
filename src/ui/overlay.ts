@@ -1,13 +1,20 @@
 import { CONTACT_LINKS, NPCS, type NpcDefinition } from "../data/npcs";
 
+export type PlayerEmote = "wave" | "joy" | "clap" | "think";
+
 export type OverlayHandles = {
   setPrompt: (text: string | null) => void;
   openDialogue: (npc: NpcDefinition) => void;
   closeDialogue: () => void;
   isDialogueOpen: () => boolean;
   isDrawerOpen: () => boolean;
+  isEmoteWheelOpen: () => boolean;
+  toggleEmoteWheel: () => void;
+  closeEmoteWheel: () => void;
+  consumePlayerEmote: () => PlayerEmote | null;
   setCurveLabel: (enabled: boolean) => void;
   setPerf: (calls: number, fps: number) => void;
+  root: HTMLElement;
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -35,7 +42,7 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
   const hint = el(
     "p",
     "hint",
-    "WASD / flèches pour marcher · clic au sol · E ou Espace pour parler · C courbure",
+    "WASD marcher · clic sol · E parler · R émotes · C courbure",
   );
   const perf = el("p", "perf", "");
 
@@ -100,7 +107,27 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
   drawerBody.append(contact);
   drawer.append(drawerHead, drawerBody);
 
-  hud.append(top, prompt, hint, perf, dialogue, drawer);
+  const emoteWheel = el("div", "emote-wheel hidden");
+  const emoteChoices: Array<{ id: PlayerEmote; label: string }> = [
+    { id: "wave", label: "Saluer" },
+    { id: "joy", label: "Joie" },
+    { id: "clap", label: "Applaudir" },
+    { id: "think", label: "Réfléchir" },
+  ];
+  let pendingEmote: PlayerEmote | null = null;
+  for (const choice of emoteChoices) {
+    const btn = el("button", "btn cream emote-btn", choice.label);
+    btn.type = "button";
+    btn.addEventListener("click", () => {
+      pendingEmote = choice.id;
+      emoteWheel.classList.add("hidden");
+    });
+    emoteWheel.append(btn);
+  }
+  const emoteToggle = el("button", "btn cream emote-toggle", "Émotes (R)");
+  emoteToggle.type = "button";
+
+  hud.append(top, prompt, hint, perf, emoteToggle, emoteWheel, dialogue, drawer);
   root.append(hud);
 
   let active: NpcDefinition | null = null;
@@ -109,7 +136,9 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
 
   const syncPerfVisibility = () => {
     const blocked =
-      dialogueOpen || !drawer.classList.contains("hidden");
+      dialogueOpen ||
+      !drawer.classList.contains("hidden") ||
+      !emoteWheel.classList.contains("hidden");
     perf.classList.toggle("hidden", blocked);
   };
 
@@ -159,12 +188,18 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
     syncPerfVisibility();
   });
 
+  emoteToggle.addEventListener("click", () => {
+    emoteWheel.classList.toggle("hidden");
+    syncPerfVisibility();
+  });
+
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     drawer.classList.remove("hidden");
   }
   syncPerfVisibility();
 
   return {
+    root: hud,
     setPrompt: (text) => {
       if (!text) {
         prompt.classList.add("hidden");
@@ -186,6 +221,20 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
     closeDialogue,
     isDialogueOpen: () => dialogueOpen,
     isDrawerOpen: () => !drawer.classList.contains("hidden"),
+    isEmoteWheelOpen: () => !emoteWheel.classList.contains("hidden"),
+    toggleEmoteWheel: () => {
+      emoteWheel.classList.toggle("hidden");
+      syncPerfVisibility();
+    },
+    closeEmoteWheel: () => {
+      emoteWheel.classList.add("hidden");
+      syncPerfVisibility();
+    },
+    consumePlayerEmote: () => {
+      const value = pendingEmote;
+      pendingEmote = null;
+      return value;
+    },
     setCurveLabel: (enabled) => {
       hint.dataset.curve = enabled ? "on" : "off";
     },

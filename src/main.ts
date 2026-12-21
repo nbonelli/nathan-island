@@ -88,6 +88,8 @@ scene.add(island.group, vegetation.group);
 const player = createVillager({ shirt: "#d9844a", accent: "#5a3b28" }, rolling);
 player.group.position.set(0, 0, 8);
 scene.add(player.group);
+let playerWalkPhase = 0;
+let playerLift = 0;
 
 const npcActors = NPCS.map((npc) => {
   const actor = createNpcActor(npc, rolling);
@@ -210,6 +212,7 @@ function tick(): void {
     }
   }
 
+  let moving = false;
   if (!overlay.isDialogueOpen()) {
     if (axes.x !== 0 || axes.z !== 0) {
       hasWalkTarget = false;
@@ -218,6 +221,7 @@ function tick(): void {
       const dz = (axes.z / len) * PLAYER_SPEED * dt;
       tryMove(player.group.position.x + dx, player.group.position.z + dz);
       player.group.rotation.y = Math.atan2(dx, dz);
+      moving = true;
     } else if (hasWalkTarget) {
       const dx = walkTarget.x - player.group.position.x;
       const dz = walkTarget.z - player.group.position.z;
@@ -231,9 +235,20 @@ function tick(): void {
           player.group.position.z + (dz / dist) * step,
         );
         player.group.rotation.y = Math.atan2(dx, dz);
+        moving = true;
       }
     }
   }
+
+  if (moving) {
+    playerWalkPhase += dt * 10.5;
+    playerLift = Math.abs(Math.sin(playerWalkPhase)) * 0.14;
+  } else {
+    playerWalkPhase = 0;
+    playerLift *= Math.exp(-dt * 14);
+    if (playerLift < 0.002) playerLift = 0;
+  }
+  player.group.position.y = playerLift;
 
   const camTarget = new Vector3(
     player.group.position.x + CAM_OFFSET.x,
@@ -264,8 +279,16 @@ function tick(): void {
     player.group.position.z,
   );
   updateContactShadows(contactShadows, [
-    player.group.position,
-    ...npcActors.map((entry) => entry.actor.group.position),
+    {
+      x: player.group.position.x,
+      z: player.group.position.z,
+      lift: playerLift,
+    },
+    ...npcActors.map((entry) => ({
+      x: entry.actor.group.position.x,
+      z: entry.actor.group.position.z,
+      lift: 0,
+    })),
   ]);
 
   renderer.render(scene, camera);

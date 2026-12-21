@@ -5,6 +5,7 @@ export type OverlayHandles = {
   openDialogue: (npc: NpcDefinition) => void;
   closeDialogue: () => void;
   isDialogueOpen: () => boolean;
+  isDrawerOpen: () => boolean;
   setCurveLabel: (enabled: boolean) => void;
   setPerf: (calls: number, fps: number) => void;
 };
@@ -106,6 +107,12 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
   let lineIndex = 0;
   let dialogueOpen = false;
 
+  const syncPerfVisibility = () => {
+    const blocked =
+      dialogueOpen || !drawer.classList.contains("hidden");
+    perf.classList.toggle("hidden", blocked);
+  };
+
   const renderLine = () => {
     if (!active) return;
     nameEl.textContent = active.name;
@@ -130,6 +137,7 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
     active = null;
     dialogue.classList.add("hidden");
     hint.classList.remove("hidden");
+    syncPerfVisibility();
   };
 
   nextBtn.addEventListener("click", () => {
@@ -144,14 +152,17 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
 
   portfolioBtn.addEventListener("click", () => {
     drawer.classList.toggle("hidden");
+    syncPerfVisibility();
   });
   closeDrawer.addEventListener("click", () => {
     drawer.classList.add("hidden");
+    syncPerfVisibility();
   });
 
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     drawer.classList.remove("hidden");
   }
+  syncPerfVisibility();
 
   return {
     setPrompt: (text) => {
@@ -169,14 +180,18 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
       dialogueOpen = true;
       dialogue.classList.remove("hidden");
       hint.classList.add("hidden");
+      syncPerfVisibility();
       renderLine();
     },
     closeDialogue,
     isDialogueOpen: () => dialogueOpen,
+    isDrawerOpen: () => !drawer.classList.contains("hidden"),
     setCurveLabel: (enabled) => {
       hint.dataset.curve = enabled ? "on" : "off";
     },
     setPerf: (calls, fps) => {
+      syncPerfVisibility();
+      if (perf.classList.contains("hidden")) return;
       perf.textContent = `${Math.round(fps)} FPS · ${calls} draw calls`;
     },
   };

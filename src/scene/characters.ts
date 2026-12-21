@@ -17,6 +17,7 @@ import {
   Vector3,
 } from "three";
 import type { NpcDefinition, NpcId } from "../data/npcs";
+import { createAnimalNpcActor } from "./animalVillagers";
 import {
   createFaceTexture,
   redrawFaceTexture,
@@ -647,20 +648,7 @@ export function createNpcActor(
   npc: NpcDefinition,
   uniforms: RollingUniforms,
 ): ActorHandles {
-  const actor = createVillager(
-    {
-      shirt: npc.shirt,
-      accent: npc.accent,
-      styleId: npc.id,
-    },
-    uniforms,
-  );
-  actor.group.position.set(npc.position.x, 0, npc.position.z);
-  actor.group.userData.npcId = npc.id;
-  actor.group.traverse((child) => {
-    child.userData.npcId = npc.id;
-  });
-  return actor;
+  return createAnimalNpcActor(npc, uniforms);
 }
 
 export function faceToward(group: Group, target: Vector3): void {

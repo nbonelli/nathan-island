@@ -1,3 +1,4 @@
+import type { MonumentDef } from "../data/monuments";
 import { CONTACT_LINKS, NPCS, type NpcDefinition } from "../data/npcs";
 
 export type PlayerEmote = "wave" | "joy" | "clap" | "think";
@@ -6,7 +7,10 @@ export type OverlayHandles = {
   setPrompt: (text: string | null) => void;
   openDialogue: (npc: NpcDefinition) => void;
   closeDialogue: () => void;
+  openMonument: (monument: MonumentDef) => void;
+  closeMonument: () => void;
   isDialogueOpen: () => boolean;
+  isMonumentOpen: () => boolean;
   isDrawerOpen: () => boolean;
   isEmoteWheelOpen: () => boolean;
   toggleEmoteWheel: () => void;
@@ -127,16 +131,47 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
   const emoteToggle = el("button", "btn cream emote-toggle", "Émotes (R)");
   emoteToggle.type = "button";
 
-  hud.append(top, prompt, hint, perf, emoteToggle, emoteWheel, dialogue, drawer);
+  const monumentPanel = el("div", "dialogue hidden");
+  monumentPanel.setAttribute("role", "dialog");
+  monumentPanel.setAttribute("aria-modal", "true");
+  const monumentCard = el("div", "dialogue-card");
+  const monumentName = el("p", "dialogue-name");
+  const monumentTopic = el("p", "dialogue-topic", "Sanctuaire des Projets");
+  const monumentLine = el("p", "dialogue-line");
+  const monumentLinks = el("div", "dialogue-links");
+  const monumentClose = el("button", "btn leaf", "Fermer");
+  monumentClose.type = "button";
+  monumentCard.append(
+    monumentName,
+    monumentTopic,
+    monumentLine,
+    monumentLinks,
+    monumentClose,
+  );
+  monumentPanel.append(monumentCard);
+
+  hud.append(
+    top,
+    prompt,
+    hint,
+    perf,
+    emoteToggle,
+    emoteWheel,
+    dialogue,
+    monumentPanel,
+    drawer,
+  );
   root.append(hud);
 
   let active: NpcDefinition | null = null;
   let lineIndex = 0;
   let dialogueOpen = false;
+  let monumentOpen = false;
 
   const syncPerfVisibility = () => {
     const blocked =
       dialogueOpen ||
+      monumentOpen ||
       !drawer.classList.contains("hidden") ||
       !emoteWheel.classList.contains("hidden");
     perf.classList.toggle("hidden", blocked);
@@ -193,6 +228,13 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
     syncPerfVisibility();
   });
 
+  const closeMonument = () => {
+    monumentOpen = false;
+    monumentPanel.classList.add("hidden");
+    syncPerfVisibility();
+  };
+  monumentClose.addEventListener("click", closeMonument);
+
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     drawer.classList.remove("hidden");
   }
@@ -219,7 +261,25 @@ export function mountOverlay(root: HTMLElement): OverlayHandles {
       renderLine();
     },
     closeDialogue,
-    isDialogueOpen: () => dialogueOpen,
+    openMonument: (monument) => {
+      dialogueOpen = false;
+      dialogue.classList.add("hidden");
+      monumentOpen = true;
+      monumentName.textContent = monument.title;
+      monumentLine.textContent = monument.blurb;
+      monumentLinks.replaceChildren();
+      const a = el("a", "btn cream", "Ouvrir le projet");
+      a.href = monument.href;
+      a.target = "_blank";
+      a.rel = "noreferrer";
+      monumentLinks.append(a);
+      monumentPanel.classList.remove("hidden");
+      hint.classList.add("hidden");
+      syncPerfVisibility();
+    },
+    closeMonument,
+    isDialogueOpen: () => dialogueOpen || monumentOpen,
+    isMonumentOpen: () => monumentOpen,
     isDrawerOpen: () => !drawer.classList.contains("hidden"),
     isEmoteWheelOpen: () => !emoteWheel.classList.contains("hidden"),
     toggleEmoteWheel: () => {

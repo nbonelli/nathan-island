@@ -42,6 +42,7 @@ import {
 import { createVillageHouses, updateHouseSmoke } from "./scene/houses";
 import { createIsland } from "./scene/island";
 import { HOME_PADS } from "./scene/layout";
+import { createSanctuary, updateMonuments } from "./scene/monuments";
 import {
   createRollingUniforms,
   setRollingWorldEnabled,
@@ -94,7 +95,8 @@ rolling.uCurvature.value = CURVATURE;
 const island = createIsland(rolling);
 const vegetation = createVegetation(rolling);
 const houses = createVillageHouses(NPCS, rolling);
-scene.add(island.group, vegetation.group, houses);
+const sanctuary = createSanctuary(rolling);
+scene.add(island.group, vegetation.group, houses, sanctuary.group);
 
 const player = createVillager({ shirt: "#d9844a", accent: "#5a3b28" }, rolling);
 player.group.position.set(0, 0, 8);
@@ -213,9 +215,21 @@ function tick(): void {
     window.setTimeout(() => player.setWave(0), 700);
   }
 
+  const nearbyMonument = updateMonuments(
+    sanctuary.actors,
+    clock.elapsedTime,
+    player.group.position.x,
+    player.group.position.z,
+  );
   const nearby = nearestNpc();
   if (!overlay.isDialogueOpen()) {
-    overlay.setPrompt(nearby ? `Parler à ${nearby.name}  ·  E` : null);
+    if (nearby) {
+      overlay.setPrompt(`Parler à ${nearby.name}  ·  E`);
+    } else if (nearbyMonument) {
+      overlay.setPrompt(`Inspecter ${nearbyMonument.title}  ·  E`);
+    } else {
+      overlay.setPrompt(null);
+    }
   } else {
     overlay.setPrompt(null);
   }
@@ -249,10 +263,14 @@ function tick(): void {
   }
 
   if (input.consumeInteract()) {
-    if (overlay.isDialogueOpen()) {
+    if (overlay.isMonumentOpen()) {
+      overlay.closeMonument();
+    } else if (overlay.isDialogueOpen()) {
       overlay.closeDialogue();
     } else if (nearby) {
       overlay.openDialogue(nearby);
+    } else if (nearbyMonument) {
+      overlay.openMonument(nearbyMonument);
     }
   }
 

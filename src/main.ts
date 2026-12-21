@@ -141,7 +141,17 @@ scene.add(
 );
 for (const bench of benches) scene.add(bench.group);
 
-const player = createVillager({ shirt: "#d9844a", accent: "#5a3b28" }, rolling);
+const player = createVillager(
+  {
+    shirt: "#d9844a",
+    accent: "#5a3b28",
+    hair: "#5a3b28",
+    shoe: "#3a2a22",
+    iris: "#3a4a6a",
+    styleId: "player",
+  },
+  rolling,
+);
 player.group.position.set(0, 0, 8);
 // Optional spawn: ?at=sanctuary | ?at=pond | ?at=x,z
 const spawnAt = new URLSearchParams(window.location.search).get("at");

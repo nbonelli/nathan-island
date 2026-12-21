@@ -25,84 +25,7 @@ const DEFAULT_PALETTE: FacePalette = {
   hideMouth: false,
 };
 
-function paintHumanEye(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  side: -1 | 1,
-  closed: boolean,
-  iris: string,
-  brow: string,
-  mood: FaceMood,
-): void {
-  // Subtle thin hair-tinted brow well above the eye (never heavy black bars)
-  ctx.strokeStyle = brow;
-  ctx.lineWidth = 4.5;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  const browY = mood === "surprise" ? cy - 64 : cy - 54;
-  ctx.moveTo(cx - 22, browY + 3);
-  ctx.quadraticCurveTo(cx, browY - 7, cx + 22, browY + 3);
-  ctx.stroke();
-
-  if (closed || mood === "smile") {
-    // Cheerful ACNH happy/blink curved arc
-    ctx.strokeStyle = "#3a251c";
-    ctx.lineWidth = 7;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    if (mood === "smile" && !closed) {
-      ctx.moveTo(cx - 24, cy + 6);
-      ctx.quadraticCurveTo(cx, cy - 16, cx + 24, cy + 6);
-    } else {
-      ctx.moveTo(cx - 24, cy + 2);
-      ctx.quadraticCurveTo(cx, cy + 16, cx + 24, cy + 2);
-    }
-    ctx.stroke();
-    return;
-  }
-
-  // Authentic ACNH vertical-oval human eye (like the 2nd reference screenshot)
-  const rx = mood === "surprise" ? 36 : 33;
-  const ry = mood === "surprise" ? 48 : 44;
-
-  // Clean bright white sclera
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Very subtle soft upper edge (no cursed thick black ring)
-  ctx.strokeStyle = "rgba(58, 37, 28, 0.45)";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, rx, ry, 0, Math.PI * 1.12, Math.PI * 1.88);
-  ctx.stroke();
-
-  // Crisp iris + pupil slightly centered
-  const irx = rx * 0.68;
-  const iry = ry * 0.72;
-  const ix = cx - side * 1.5;
-  const iy = cy + 2;
-
-  ctx.fillStyle = iris;
-  ctx.beginPath();
-  ctx.ellipse(ix, iy, irx, iry, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#1c1820";
-  ctx.beginPath();
-  ctx.ellipse(ix, iy - 1, irx * 0.74, iry * 0.74, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Single crisp ACNH white specular highlight
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.ellipse(ix - 6, iy - 11, 6.5, 8, -0.2, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function paintAnimalEye(
+function paintCartoonEye(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -111,79 +34,62 @@ function paintAnimalEye(
   iris: string,
   lashes: boolean,
   mood: FaceMood,
+  rx: number,
+  ry: number,
 ): void {
   if (closed || mood === "smile") {
-    ctx.strokeStyle = "#2b1d17";
-    ctx.lineWidth = 8;
+    // Big happy ^ ^ arcs scaled to the big cartoon eye
+    ctx.strokeStyle = "#2a1a14";
+    ctx.lineWidth = 14;
     ctx.lineCap = "round";
     ctx.beginPath();
     if (mood === "smile" && !closed) {
-      ctx.moveTo(cx - 28, cy + 8);
-      ctx.quadraticCurveTo(cx, cy - 18, cx + 28, cy + 8);
+      ctx.moveTo(cx - rx, cy + 14);
+      ctx.quadraticCurveTo(cx, cy - ry * 0.9, cx + rx, cy + 14);
     } else {
-      ctx.moveTo(cx - 28, cy + 2);
-      ctx.quadraticCurveTo(cx, cy + 16, cx + 28, cy + 2);
+      ctx.moveTo(cx - rx, cy);
+      ctx.quadraticCurveTo(cx, cy + ry * 0.55, cx + rx, cy);
     }
     ctx.stroke();
     return;
   }
-
-  // Expressive glossy ACNH animal eye (big vertical oval, cute high contrast)
-  const rx = mood === "surprise" ? 46 : 42;
-  const ry = mood === "surprise" ? 58 : 54;
-
+  const sy = mood === "surprise" ? 1.1 : 1;
+  // Big glossy dark cartoon bean eye (no sclera ring)
+  ctx.fillStyle = "#1e1418";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry * sy, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Warm iris glow at the bottom
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry * sy, 0, 0, Math.PI * 2);
+  ctx.clip();
+  const g = ctx.createRadialGradient(cx, cy + ry * 0.6, 4, cx, cy + ry * 0.6, ry * 0.9);
+  g.addColorStop(0, iris);
+  g.addColorStop(1, "rgba(30,20,24,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(cx - rx, cy - ry * sy, rx * 2, ry * 2 * sy);
+  ctx.restore();
+  // Big white top highlight + small lower sparkle
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
-  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx - side * rx * 0.05 - rx * 0.3, cy - ry * 0.38, rx * 0.36, ry * 0.3, -0.3, 0, Math.PI * 2);
   ctx.fill();
-
-  // Soft upper lid + optional cute side eyelashes
-  ctx.strokeStyle = "#251a15";
-  ctx.lineWidth = 4;
-  ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.ellipse(cx, cy, rx, ry, 0, Math.PI * 1.08, Math.PI * 1.92);
-  ctx.stroke();
-
+  ctx.arc(cx + rx * 0.35, cy + ry * 0.42, rx * 0.15, 0, Math.PI * 2);
+  ctx.fill();
   if (lashes) {
-    const lx = cx + side * (rx - 2);
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#1e1418";
+    ctx.lineWidth = 9;
+    ctx.lineCap = "round";
+    const lx = cx + side * rx * 0.85;
     ctx.beginPath();
-    ctx.moveTo(lx, cy - 12);
-    ctx.lineTo(lx + side * 14, cy - 22);
-    ctx.moveTo(lx + side * 2, cy - 2);
-    ctx.lineTo(lx + side * 15, cy - 7);
+    ctx.moveTo(lx, cy - ry * 0.5);
+    ctx.lineTo(lx + side * 26, cy - ry * 0.78);
+    ctx.moveTo(lx + side * 6, cy - ry * 0.15);
+    ctx.lineTo(lx + side * 32, cy - ry * 0.32);
     ctx.stroke();
   }
-
-  const irx = rx * 0.72;
-  const iry = ry * 0.76;
-  const ix = cx - side * 2;
-  const iy = cy + 2;
-
-  ctx.fillStyle = "#18141a";
-  ctx.beginPath();
-  ctx.ellipse(ix, iy, irx, iry, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = iris;
-  ctx.beginPath();
-  ctx.ellipse(ix, iy + 10, irx * 0.68, iry * 0.42, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#100e14";
-  ctx.beginPath();
-  ctx.ellipse(ix, iy, irx * 0.46, iry * 0.48, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Crisp glossy catchlights
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.ellipse(ix - 8, iy - 13, 8.5, 10, -0.22, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(ix + 9, iy + 11, 4.2, 0, Math.PI * 2);
-  ctx.fill();
 }
 
 function paintMouth(
@@ -192,7 +98,7 @@ function paintMouth(
   lip: string,
 ): void {
   const cx = 256;
-  const cy = 382;
+  const cy = 388;
   ctx.strokeStyle = lip;
   ctx.fillStyle = lip;
   ctx.lineWidth = 6.5;
@@ -251,24 +157,24 @@ function renderFace(
 
   // Soft warm ACNH rosy cheek ovals
   const blushColor = p.cheekColor ?? p.blush;
-  for (const x of [118, 394]) {
-    const g = ctx.createRadialGradient(x, 318, 6, x, 318, 52);
+  for (const x of [104, 408]) {
+    const g = ctx.createRadialGradient(x, 340, 6, x, 340, 52);
     g.addColorStop(0, blushColor);
     g.addColorStop(1, "rgba(244, 152, 156, 0)");
     ctx.fillStyle = g;
     ctx.globalAlpha = 0.52;
     ctx.beginPath();
-    ctx.ellipse(x, 318, 52, 34, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, 340, 52, 34, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
 
   if (p.style === "animal") {
-    paintAnimalEye(ctx, 152, 224, -1, closed, p.iris, Boolean(p.lashes), mood);
-    paintAnimalEye(ctx, 360, 224, 1, closed, p.iris, Boolean(p.lashes), mood);
+    paintCartoonEye(ctx, 150, 250, -1, closed, p.iris, Boolean(p.lashes), mood, 66, 88);
+    paintCartoonEye(ctx, 362, 250, 1, closed, p.iris, Boolean(p.lashes), mood, 66, 88);
   } else {
-    paintHumanEye(ctx, 156, 236, -1, closed, p.iris, p.brow, mood);
-    paintHumanEye(ctx, 356, 236, 1, closed, p.iris, p.brow, mood);
+    paintCartoonEye(ctx, 168, 262, -1, closed, p.iris, false, mood, 62, 82);
+    paintCartoonEye(ctx, 344, 262, 1, closed, p.iris, false, mood, 62, 82);
   }
 
   if (!p.hideMouth) {

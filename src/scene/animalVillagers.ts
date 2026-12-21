@@ -600,10 +600,10 @@ export function createAnimalNpcActor(
       roughness: 0.38,
       metalness: 0.35,
     });
-    const lensL = new Mesh(new TorusGeometry(0.095, 0.014, 8, 20), frameMat.material);
-    lensL.position.set(-0.125, 0.015, 0.378);
+    const lensL = new Mesh(new TorusGeometry(0.112, 0.014, 8, 20), frameMat.material);
+    lensL.position.set(-0.13, 0.0, 0.372);
     const lensR = lensL.clone();
-    lensR.position.x = 0.125;
+    lensR.position.x = 0.13;
     const bridge = new Mesh(new BoxGeometry(0.07, 0.015, 0.015), frameMat.material);
     bridge.position.set(0, 0.02, 0.38);
     head.add(lensL, lensR, bridge);

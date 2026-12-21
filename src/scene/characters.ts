@@ -164,10 +164,10 @@ function addHumanHair(
     [0.20, 0.24, 0.258, 0.055, 0.13, -0.28],
   ];
   for (const [bx, by, bz, r, h, rz] of bangLocks) {
-    const lock = new Mesh(new ConeGeometry(r, h, 10), hairMat.material);
+    const lock = new Mesh(new SphereGeometry(r * 1.2, 10, 8), hairMat.material);
     lock.position.set(bx, by, bz);
     lock.rotation.set(Math.PI + 0.18, 0, rz);
-    lock.scale.set(1.05, 1.0, 0.62);
+    lock.scale.set(1.15, h * 9, 0.6);
     head.add(lock);
   }
 

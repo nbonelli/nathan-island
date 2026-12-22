@@ -58,6 +58,7 @@ import {
 import { createVillageHouses, updateHouseSmoke } from "./scene/houses";
 import { createIsland } from "./scene/island";
 import { createAmbiance } from "./scene/ambiance";
+import { createAtmosphere } from "./scene/atmosphere";
 import { DOCK, HOME_PADS, SANCTUARY } from "./scene/layout";
 import { createSanctuary, updateMonuments } from "./scene/monuments";
 import { createBenches, createFallenFruit } from "./scene/props";
@@ -136,6 +137,7 @@ const collisionWorld = buildVillageColliders(
 );
 const ambiance = createAmbiance(rolling);
 const easterEggs = createEasterEggs(rolling);
+const atmosphere = createAtmosphere(rolling);
 scene.add(
   island.group,
   vegetation.group,
@@ -143,6 +145,7 @@ scene.add(
   sanctuary.group,
   critters.group,
   ambiance.group,
+  atmosphere.group,
   easterEggs.group,
 );
 for (const bench of benches) scene.add(bench.group);
@@ -811,6 +814,7 @@ function tick(): void {
   }
 
   ambiance.update(clock.elapsedTime, dt);
+  atmosphere.update(clock.elapsedTime, reducedMotion ? 0 : dt);
   easterEggs.update(clock.elapsedTime);
 
   const wantZoom =

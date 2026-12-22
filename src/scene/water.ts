@@ -25,8 +25,8 @@ function createWaterMaterial(
 ): MeshStandardMaterial {
   const material = new MeshStandardMaterial({
     color: "#ffffff",
-    roughness: 0.18,
-    metalness: 0.06,
+    roughness: 0.55,
+    metalness: 0.0,
     flatShading: false,
     transparent: true,
     opacity: 0.96,
@@ -143,7 +143,7 @@ float sparkle = pow(max(0.0, dot(vec3(0.0, 1.0, 0.0), halfV)), 42.0);
 float glintNoise = smoothstep(0.62, 0.92, waterNoise(vWaterXZ * 1.8 + vec2(uTime * 0.7, -uTime * 0.5)));
 waterCol += vec3(1.0, 0.98, 0.88) * (sparkle * 0.52 + glintNoise * 0.14);
 
-diffuseColor.rgb = waterCol;
+diffuseColor.rgb = waterCol * 1.85;
 `,
       );
   };
@@ -161,9 +161,9 @@ export function createOcean(
   const material = createWaterMaterial(
     uniforms,
     uTime,
-    "#42dce0",
-    "#1c96dc",
-    "#1056a2",
+    "#7df2e6",
+    "#36c2ee",
+    "#1f9ae0",
     BEACH_RADIUS,
     true,
     "ocean",

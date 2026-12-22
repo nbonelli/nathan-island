@@ -98,6 +98,18 @@ function roofProfile(): ExtrudeGeometry {
   return geo;
 }
 
+function gableFillGeo(): ExtrudeGeometry {
+  // Solid triangular gable block filling the space between wall top and roof.
+  const shape = new Shape();
+  shape.moveTo(-1.36, 0);
+  shape.lineTo(1.36, 0);
+  shape.lineTo(0, 0.92);
+  shape.closePath();
+  const geo = new ExtrudeGeometry(shape, { depth: 2.35, bevelEnabled: false });
+  geo.translate(0, 0, -1.175);
+  return geo;
+}
+
 function archedDoorGeo(): ExtrudeGeometry {
   const shape = new Shape();
   shape.moveTo(-0.28, 0);
@@ -188,6 +200,12 @@ export function createVillageHouses(
     base.castShadow = true;
     base.receiveShadow = true;
     bump(wallBuckets, theme.wall, base);
+
+    const gable = new Mesh(gableFillGeo());
+    gable.position.set(ox, 1.62, oz);
+    gable.castShadow = true;
+    gable.receiveShadow = true;
+    bump(wallBuckets, theme.wall, gable);
 
     const roofMesh = new Mesh(roofProfile());
     roofMesh.position.set(ox, 1.72, oz);

@@ -163,6 +163,8 @@ const player = createVillager(
 );
 player.group.position.set(0, 0, 8);
 // Optional spawn: ?at=sanctuary | ?at=pond | ?at=x,z
+const fishingEvidence =
+  new URLSearchParams(window.location.search).get("evidence") === "fishing";
 const spawnAt = new URLSearchParams(window.location.search).get("at");
 if (spawnAt === "sanctuary") {
   player.group.position.set(SANCTUARY.x, 0, SANCTUARY.z + 3.2);
@@ -736,15 +738,10 @@ function tick(): void {
   }
 
   // Fishing line tip → bobber.
-  if (fishSession && rodTool.visible) {
+  if ((fishSession || fishingEvidence) && rodTool.visible) {
     const tip = rodTool.userData.tip as Mesh | undefined;
     if (tip) {
       tip.getWorldPosition(tipWorld);
-      bobberWorld.set(
-        fishSession.bobberX,
-        worldBobber.position.y,
-        fishSession.bobberZ,
-      );
       if (casting && !worldBobber.visible) {
         bobberWorld.set(
           tipWorld.x + Math.sin(player.group.rotation.y) * 0.1,
@@ -762,10 +759,10 @@ function tick(): void {
         fishingLine,
         tipWorld,
         bobberWorld,
-        casting ? 0.12 : fishSession.waitingHook ? 0.04 : 0.38,
+        casting ? 0.12 : fishSession?.waitingHook ? 0.04 : 0.38,
       );
     }
-  } else if (!fishSession) {
+  } else if (!fishSession && !fishingEvidence) {
     fishingLine.visible = false;
   }
 
@@ -1194,8 +1191,15 @@ if (evidence === "catch") {
     worldBobber.position.set(bx, -0.32, bz);
     if (fishActor.shadow) fishActor.shadow.position.set(bx + 0.5, -0.48, bz + 0.4);
   }
-  camera.position.set(DOCK.x - 4.4, 3.3, DOCK.z + 0.6);
-  camera.lookAt(DOCK.x + 1.4, 0.1, DOCK.z + 5.2);
+  worldBobber.visible = true;
+  worldBobber.position.set(bx, -0.32, bz);
+  {
+    const fy = player.group.rotation.y;
+    const rodTip = new Vector3(px + Math.sin(fy) * 0.45, 1.05, pz + Math.cos(fy) * 0.45);
+    updateFishingLine(fishingLine, rodTip, new Vector3(bx, -0.28, bz), 0.4);
+  }
+  camera.position.set(DOCK.x + 5.6, 2.2, DOCK.z + 2.4);
+  camera.lookAt(DOCK.x + 1.6, 0.5, DOCK.z + 5.2);
 } else if (evidence === "net") {
   // Bug-net action still: outdoors on the east meadow, next to flowers, trees and butterflies.
   overlay.setTool(1);

@@ -216,8 +216,10 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   for (let i = 0; i < 38; i += 1) {
     const a = rand() * Math.PI * 2;
     const r = 7 + rand() * (ISLAND_RADIUS - 9.5);
-    const x = Math.cos(a) * r;
+    let x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
+    // Keep the spawn camera corridor (in front of Nathan's house) clear.
+    if (z > 6 && z < 32 && Math.abs(x) < 9) x += x < 0 ? -7 : 7;
     if (occupy(x, z)) continue;
     if (Math.hypot(x - -11.5, z - -17.2) < 5.8) continue;
     if (Math.hypot(x - 12.5, z - -3.5) < 4.6) continue;
@@ -513,8 +515,9 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   for (let i = 0; i < 28; i += 1) {
     const a = rand() * Math.PI * 2;
     const r = 6 + rand() * 13;
-    const x = Math.cos(a) * r;
+    let x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
+    if (z > 6 && z < 32 && Math.abs(x) < 9) x += x < 0 ? -7 : 7;
     if (occupy(x, z)) continue;
     bushSpots.push({ x, y: 0.35, z, s: 0.7 + rand() * 0.5, ry: rand() * 6 });
   }

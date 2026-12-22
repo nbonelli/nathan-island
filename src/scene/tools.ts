@@ -6,6 +6,8 @@ import {
   Group,
   Line,
   LineBasicMaterial,
+  MeshBasicMaterial,
+  TubeGeometry,
   Mesh,
   SphereGeometry,
   TorusGeometry,
@@ -84,6 +86,14 @@ export function createFishingLine(): Line {
   line.frustumCulled = false;
   line.visible = false;
   line.name = "fishing-line";
+  const tube = new Mesh(
+    new BufferGeometry(),
+    new MeshBasicMaterial({ color: "#fbf8ee" }),
+  );
+  tube.frustumCulled = false;
+  tube.name = "fishing-line-tube";
+  line.add(tube);
+  line.userData.tube = tube;
   return line;
 }
 
@@ -110,6 +120,16 @@ export function updateFishingLine(
   }
   attr.needsUpdate = true;
   line.geometry.setDrawRange(0, pts.length);
+  const tube = line.userData.tube as Mesh | undefined;
+  if (tube) {
+    line.updateMatrixWorld();
+    const inv = line.matrixWorld.clone().invert();
+    const local = new CatmullRomCurve3(
+      curve.getPoints(16).map((p) => p.clone().applyMatrix4(inv)),
+    );
+    tube.geometry.dispose();
+    tube.geometry = new TubeGeometry(local, 24, 0.018, 5, false);
+  }
   line.visible = true;
 }
 

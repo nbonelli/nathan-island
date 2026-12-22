@@ -16,6 +16,7 @@ import { createToonStandard } from "./materials";
 import {
   createShingleTexture,
   createStoneTexture,
+  createStuccoTexture,
   createWoodTexture,
 } from "./textures";
 import type { RollingUniforms } from "./rollingWorld";
@@ -97,6 +98,18 @@ function roofProfile(): ExtrudeGeometry {
   return geo;
 }
 
+function gableFillGeo(): ExtrudeGeometry {
+  // Solid triangular gable block filling the space between wall top and roof.
+  const shape = new Shape();
+  shape.moveTo(-1.36, 0);
+  shape.lineTo(1.36, 0);
+  shape.lineTo(0, 0.92);
+  shape.closePath();
+  const geo = new ExtrudeGeometry(shape, { depth: 2.35, bevelEnabled: false });
+  geo.translate(0, 0, -1.175);
+  return geo;
+}
+
 function archedDoorGeo(): ExtrudeGeometry {
   const shape = new Shape();
   shape.moveTo(-0.28, 0);
@@ -147,7 +160,8 @@ export function createVillageHouses(
   root.name = "houses";
 
   const wood = createToonStandard("#8a6238", uniforms);
-  wood.material.map = createWoodTexture("#8a6238");
+  wood.material.color.set("#ffffff");
+  wood.material.map = createWoodTexture("#92683d", 2, 2);
   wood.material.needsUpdate = true;
   const stone = createToonStandard("#b0a090", uniforms, { roughness: 0.92 });
   stone.material.map = createStoneTexture("#b0a090");
@@ -186,6 +200,12 @@ export function createVillageHouses(
     base.castShadow = true;
     base.receiveShadow = true;
     bump(wallBuckets, theme.wall, base);
+
+    const gable = new Mesh(gableFillGeo());
+    gable.position.set(ox, 1.62, oz);
+    gable.castShadow = true;
+    gable.receiveShadow = true;
+    bump(wallBuckets, theme.wall, gable);
 
     const roofMesh = new Mesh(roofProfile());
     roofMesh.position.set(ox, 1.72, oz);
@@ -266,7 +286,8 @@ export function createVillageHouses(
     for (const [color, parts] of buckets) {
       const painted = makeMat(color);
       if (shingle) {
-        painted.material.map = createShingleTexture(color);
+        painted.material.color.set('#ffffff');
+        painted.material.map = createShingleTexture(color, 3, 2);
         painted.material.needsUpdate = true;
       }
       const merged = mergeMeshesByMaterial(
@@ -278,7 +299,12 @@ export function createVillageHouses(
     }
   };
 
-  flush(wallBuckets, (c) => createToonStandard(c, uniforms));
+  flush(wallBuckets, (c) => {
+    const m = createToonStandard("#ffffff", uniforms, { roughness: 0.86, cacheKey: `wall-stucco-${c}` });
+    m.material.map = createStuccoTexture(c, 2, 2);
+    m.material.needsUpdate = true;
+    return m;
+  });
   flush(roofBuckets, (c) => createToonStandard(c, uniforms, { roughness: 0.78 }), true);
   flush(trimBuckets, (c) => createToonStandard(c, uniforms));
   flush(accentBuckets, (c) => createToonStandard(c, uniforms));

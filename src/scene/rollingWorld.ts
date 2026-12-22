@@ -27,10 +27,23 @@ gl_Position = projectionMatrix * mvPosition;
 `;
 
 export const ROLLING_WIND_BEGIN = /* glsl */ `
+#ifdef USE_INSTANCING
+float windOX = instanceMatrix[3][0];
+float windOZ = instanceMatrix[3][2];
+float windOY = instanceMatrix[3][1];
+#else
+float windOX = modelMatrix[3][0];
+float windOZ = modelMatrix[3][2];
+float windOY = modelMatrix[3][1];
+#endif
+// Height above the object's own base keeps whole canopies swaying together.
+float windH = max(0.0, transformed.y + windOY);
+float windPhase = windOX * 0.38 + windOZ * 0.27;
+float gust = 0.75 + 0.25 * sin(uTime * 0.45 + windOX * 0.07 - windOZ * 0.05);
 transformed += vec3(
-  sin(uTime * 1.35 + transformed.y * 1.8 + transformed.x * 0.4) * uWind * max(0.0, transformed.y) * 0.55,
+  (sin(uTime * 1.35 + windPhase) * 0.7 + sin(uTime * 2.6 + windPhase * 1.7 + transformed.y * 1.2) * 0.3) * uWind * windH * 0.7 * gust + sin(uTime * 0.6 + windOX * 0.15) * uWind * windH * 0.22,
   0.0,
-  cos(uTime * 1.15 + transformed.y * 1.5 + transformed.z * 0.35) * uWind * max(0.0, transformed.y) * 0.4
+  (cos(uTime * 1.1 + windPhase * 1.2) * 0.75 + sin(uTime * 2.3 + windPhase) * 0.25) * uWind * windH * 0.42 * gust
 );
 `;
 

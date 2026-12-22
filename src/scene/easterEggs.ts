@@ -13,6 +13,7 @@ import {
   Shape,
   SphereGeometry,
   SRGBColorSpace,
+  TextureLoader,
   TorusGeometry,
   TubeGeometry,
   Vector3,
@@ -22,7 +23,7 @@ import { createToonStandard } from "./materials";
 import type { RollingUniforms } from "./rollingWorld";
 
 export type EasterInspect = {
-  id: "helldivers" | "leviathan";
+  id: "helldivers" | "leviathan" | "crucifix";
   title: string;
   line: string;
   position: { x: number; z: number };
@@ -36,151 +37,12 @@ export type EasterEggHandles = {
   update: (time: number) => void;
 };
 
-/** High-resolution 1024×640 Super-Earth / Helldivers 2 banner in sRGB. */
-function helldiversFlagTexture(): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 640;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("2D canvas unavailable");
-
-  // Deep Super-Earth night blue field with subtle diagonal sheen
-  const bg = ctx.createLinearGradient(0, 0, 1024, 640);
-  bg.addColorStop(0, "#10244a");
-  bg.addColorStop(0.5, "#1a386e");
-  bg.addColorStop(1, "#122954");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1024, 640);
-
-  // Subtle diagonal heraldic bands
-  ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
-  ctx.beginPath();
-  ctx.moveTo(0, 140);
-  ctx.lineTo(1024, 0);
-  ctx.lineTo(1024, 180);
-  ctx.lineTo(0, 320);
-  ctx.closePath();
-  ctx.fill();
-
-  // Bold bright gold double border (#f5c518)
-  ctx.strokeStyle = "#f5c518";
-  ctx.lineWidth = 24;
-  ctx.strokeRect(20, 20, 984, 600);
-  ctx.lineWidth = 6;
-  ctx.strokeRect(48, 48, 928, 544);
-
-  // Corner stars
-  const drawStar = (cx: number, cy: number, r: number) => {
-    ctx.fillStyle = "#f5c518";
-    ctx.beginPath();
-    for (let i = 0; i < 8; i += 1) {
-      const ang = (i * Math.PI) / 4;
-      const rad = i % 2 === 0 ? r : r * 0.36;
-      const px = cx + Math.cos(ang) * rad;
-      const py = cy + Math.sin(ang) * rad;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fill();
-  };
-  drawStar(98, 98, 22);
-  drawStar(926, 98, 22);
-  drawStar(98, 542, 22);
-  drawStar(926, 542, 22);
-
-  // Sweeping Super-Earth golden wings behind skull
-  ctx.fillStyle = "#f5c518";
-  for (const dir of [-1, 1]) {
-    ctx.save();
-    ctx.translate(512, 275);
-    ctx.scale(dir, 1);
-    // 3 sharp stylized wing feathers
-    for (let f = 0; f < 3; f += 1) {
-      ctx.beginPath();
-      ctx.moveTo(76, -15 + f * 32);
-      ctx.lineTo(295 - f * 36, -78 + f * 44);
-      ctx.lineTo(265 - f * 32, -42 + f * 42);
-      ctx.lineTo(84, 10 + f * 30);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  // Central Super-Earth emblem ring
-  ctx.strokeStyle = "#f5c518";
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.arc(512, 270, 118, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.fillStyle = "#0e1f40";
-  ctx.beginPath();
-  ctx.arc(512, 270, 110, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Iconic Helldivers 2 stylized angular golden skull
-  ctx.fillStyle = "#f5c518";
-  // Cranium dome
-  ctx.beginPath();
-  ctx.arc(512, 246, 74, Math.PI * 1.05, Math.PI * 1.95);
-  ctx.lineTo(584, 272);
-  ctx.lineTo(562, 314);
-  ctx.lineTo(552, 356);
-  ctx.lineTo(472, 356);
-  ctx.lineTo(462, 314);
-  ctx.lineTo(440, 272);
-  ctx.closePath();
-  ctx.fill();
-
-  // Dark angular eye sockets (classic Helldivers visor-brow look)
-  ctx.fillStyle = "#0e1f40";
-  ctx.beginPath();
-  ctx.moveTo(458, 250);
-  ctx.lineTo(502, 264);
-  ctx.lineTo(494, 294);
-  ctx.lineTo(462, 286);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(566, 250);
-  ctx.lineTo(522, 264);
-  ctx.lineTo(530, 294);
-  ctx.lineTo(562, 286);
-  ctx.closePath();
-  ctx.fill();
-
-  // Nasal triangle
-  ctx.beginPath();
-  ctx.moveTo(512, 286);
-  ctx.lineTo(500, 314);
-  ctx.lineTo(524, 314);
-  ctx.closePath();
-  ctx.fill();
-
-  // Segmented teeth slits
-  for (let t = -2; t <= 2; t += 1) {
-    ctx.fillRect(512 + t * 15 - 3, 330, 6, 28);
-  }
-
-  // Top center star above emblem
-  drawStar(512, 114, 28);
-
-  // Crisp gold typography
-  ctx.fillStyle = "#f5c518";
-  ctx.font = "900 58px 'Trebuchet MS', sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("SUPER-TERRE", 512, 472);
-
-  ctx.fillStyle = "#ffe580";
-  ctx.font = "bold 36px 'Trebuchet MS', sans-serif";
-  ctx.fillText("DOUCE LIBERTÉ", 512, 530);
-
-  const tex = new CanvasTexture(canvas);
+/** Official Helldivers 2 Super Earth flag texture loaded in sRGB. */
+function loadOfficialHelldiversFlagTexture() {
+  const loader = new TextureLoader();
+  const base = import.meta.env.BASE_URL || "/";
+  const tex = loader.load(`${base}textures/helldivers-super-earth-flag.png`);
   tex.colorSpace = SRGBColorSpace;
-  tex.needsUpdate = true;
   return tex;
 }
 
@@ -225,12 +87,12 @@ function createHelldiversCorner(
   finial.position.set(-0.2, 3.6, 0);
 
   // Flag cloth — WHITE base color so the texture is NEVER darkened, plus subtle emissive for vivid legibility!
-  const flagTex = helldiversFlagTexture();
+  const flagTex = loadOfficialHelldiversFlagTexture();
   const flagMat = createToonStandard("#ffffff", uniforms, {
     flatShading: false,
     roughness: 0.65,
     rim: false,
-    cacheKey: "helldivers-flag-v2",
+    cacheKey: "helldivers-flag-official",
   });
   flagMat.material.map = flagTex;
   flagMat.material.emissive = new Color("#ffffff");
@@ -239,9 +101,9 @@ function createHelldiversCorner(
   flagMat.material.side = DoubleSide;
   flagMat.material.needsUpdate = true;
 
-  const flagGeo = new PlaneGeometry(1.85, 1.15, 18, 8);
+  const flagGeo = new PlaneGeometry(1.95, 1.3, 18, 8);
   // Shift geometry so x=0 is attached right to the pole
-  flagGeo.translate(0.925, 0, 0);
+  flagGeo.translate(0.975, 0, 0);
   const flagBasePos = new Float32Array(flagGeo.attributes.position ? flagGeo.attributes.position.array : []);
   const flag = new Mesh(flagGeo, flagMat.material);
   flag.position.set(-0.16, 2.95, 0);
@@ -523,12 +385,273 @@ function createLeviathanAxe(
   };
 }
 
+
+/**
+ * Small, discreet ~1.0m garden crucifix tucked into a quiet secluded flower garden (east-southeast edge):
+ * - Low mossy garden stone pedestal (~0.34m) + delicate chamfered walnut crucifix (~0.70m, total ~1.04m)
+ * - Surrounded by a cozy secluded patch of varied flowers, stepping stones, a shade tree, lanterns & small bench
+ */
+function createCrucifixShrine(
+  uniforms: RollingUniforms,
+): { group: Group; inspect: EasterInspect } {
+  const g = new Group();
+  g.name = "easter-crucifix";
+  // Quiet, secluded corner tucked away from the central village plaza & main sightlines
+  const x = 16.4;
+  const z = 9.6;
+  g.position.set(x, 0, z);
+  g.rotation.y = -0.58;
+
+  const stoneLight = createToonStandard("#d8d1c2", uniforms, { flatShading: false, roughness: 0.92 });
+  const stoneMid = createToonStandard("#b5ad9c", uniforms, { flatShading: false, roughness: 0.94 });
+  const mossMat = createToonStandard("#5c9844", uniforms, { flatShading: false, roughness: 0.9 });
+  const walnut = createToonStandard("#4b301d", uniforms, {
+    flatShading: false,
+    roughness: 0.78,
+    rimColor: "#c8a078",
+    rimStrength: 0.12,
+  });
+  const walnutBevel = createToonStandard("#382214", uniforms, { flatShading: false, roughness: 0.84 });
+  const bronze = createToonStandard("#c99d4a", uniforms, {
+    flatShading: false,
+    roughness: 0.34,
+    metalness: 0.44,
+    rimColor: "#fff0c2",
+    rimStrength: 0.16,
+  });
+  const clothGold = createToonStandard("#e8d4a2", uniforms, { flatShading: false, roughness: 0.65 });
+  const benchWood = createToonStandard("#8a5d36", uniforms, { flatShading: false, roughness: 0.85 });
+  const barkMat = createToonStandard("#6a4628", uniforms, { roughness: 0.92 });
+  const canopyMat = createToonStandard("#3c8c42", uniforms, {
+    flatShading: false,
+    roughness: 0.78,
+    wind: true,
+    cacheKey: "secluded-garden-tree",
+  });
+  const stemMat = createToonStandard("#3a8a42", uniforms, { flatShading: false, roughness: 0.85 });
+  const petalMats = [
+    createToonStandard("#fffdf8", uniforms, { flatShading: false, roughness: 0.72, rim: false }).material,
+    createToonStandard("#a8d4f8", uniforms, { flatShading: false, roughness: 0.72, rim: false }).material,
+    createToonStandard("#f7d87c", uniforms, { flatShading: false, roughness: 0.72, rim: false }).material,
+    createToonStandard("#d6b8f0", uniforms, { flatShading: false, roughness: 0.72, rim: false }).material,
+  ];
+  const pollenMat = createToonStandard("#f5cc4c", uniforms, { flatShading: false, roughness: 0.6, rim: false });
+  const candleGlow = createToonStandard("#ffdf8e", uniforms, {
+    flatShading: false,
+    roughness: 0.2,
+    rim: false,
+    cacheKey: "crucifix-candle-glow",
+  });
+  candleGlow.material.emissive.set("#ffb84d");
+  candleGlow.material.emissiveIntensity = 1.15;
+
+  // 1. Cozy circular mossy garden stone bed & small stepped stone base (~0.34m tall)
+  const gardenSoil = new Mesh(new CylinderGeometry(2.15, 2.25, 0.06, 24), mossMat.material);
+  gardenSoil.position.y = 0.03;
+  gardenSoil.receiveShadow = true;
+  g.add(gardenSoil);
+
+  // Low rounded garden border stones around the flower patch
+  for (let i = 0; i < 16; i += 1) {
+    const a = (i / 16) * Math.PI * 2;
+    if (Math.sin(a) > 0.78 && Math.abs(Math.cos(a)) < 0.42) continue; // little entrance path
+    const st = new Mesh(new SphereGeometry(0.16 + (i % 3) * 0.03, 8, 6), i % 2 === 0 ? stoneLight.material : stoneMid.material);
+    st.position.set(Math.cos(a) * 2.08, 0.07, Math.sin(a) * 2.08);
+    st.scale.set(1.2, 0.55, 1.0);
+    st.receiveShadow = true;
+    g.add(st);
+  }
+
+  // Three stepping stones leading into the little garden
+  for (let i = 0; i < 3; i += 1) {
+    const step = new Mesh(new CylinderGeometry(0.24, 0.26, 0.05, 10), stoneLight.material);
+    step.position.set((i % 2 === 0 ? -0.1 : 0.1), 0.03, 1.35 + i * 0.56);
+    step.receiveShadow = true;
+    g.add(step);
+  }
+
+  const baseTier = new Mesh(new BoxGeometry(0.56, 0.16, 0.48), stoneLight.material);
+  baseTier.position.y = 0.11;
+  baseTier.castShadow = true;
+  baseTier.receiveShadow = true;
+
+  const upperTier = new Mesh(new BoxGeometry(0.42, 0.16, 0.36), stoneMid.material);
+  upperTier.position.y = 0.26;
+  upperTier.castShadow = true;
+  upperTier.receiveShadow = true;
+  g.add(baseTier, upperTier);
+
+  // 2. Small, discreet chamfered dark-walnut crucifix (~0.70m tall above stone -> total ~1.04m)
+  const crossGroup = new Group();
+  crossGroup.position.set(0, 0.34, 0);
+
+  const verticalCore = new Mesh(new BoxGeometry(0.085, 0.72, 0.062), walnut.material);
+  verticalCore.position.y = 0.36;
+  verticalCore.castShadow = true;
+  const verticalTrim = new Mesh(new BoxGeometry(0.098, 0.70, 0.042), walnutBevel.material);
+  verticalTrim.position.y = 0.36;
+
+  const horizontalCore = new Mesh(new BoxGeometry(0.44, 0.08, 0.06), walnut.material);
+  horizontalCore.position.y = 0.52;
+  horizontalCore.castShadow = true;
+  const horizontalTrim = new Mesh(new BoxGeometry(0.42, 0.092, 0.04), walnutBevel.material);
+  horizontalTrim.position.y = 0.52;
+
+  // Small golden INRI plaque
+  const inriCanvas = document.createElement("canvas");
+  inriCanvas.width = 128;
+  inriCanvas.height = 48;
+  const ictx = inriCanvas.getContext("2d");
+  if (ictx) {
+    ictx.fillStyle = "#e6c36c";
+    ictx.fillRect(0, 0, 128, 48);
+    ictx.strokeStyle = "#8a6220";
+    ictx.lineWidth = 4;
+    ictx.strokeRect(3, 3, 122, 42);
+    ictx.fillStyle = "#3a2410";
+    ictx.font = "bold 26px Georgia, serif";
+    ictx.textAlign = "center";
+    ictx.textBaseline = "middle";
+    ictx.fillText("INRI", 64, 25);
+  }
+  const inriTex = new CanvasTexture(inriCanvas);
+  inriTex.colorSpace = SRGBColorSpace;
+  inriTex.needsUpdate = true;
+  const inriMat = createToonStandard("#ffffff", uniforms, {
+    flatShading: false,
+    roughness: 0.45,
+    rim: false,
+    cacheKey: "crucifix-inri-plaque",
+  });
+  inriMat.material.map = inriTex;
+  inriMat.material.needsUpdate = true;
+  const inriFace = new Mesh(new PlaneGeometry(0.11, 0.045), inriMat.material);
+  inriFace.position.set(0, 0.625, 0.036);
+
+  // Subtle matte-bronze corpus scaled harmoniously to the small cross
+  const corpus = new Group();
+  corpus.position.set(0, 0, 0.042);
+
+  const cHead = new Mesh(new SphereGeometry(0.032, 10, 8), bronze.material);
+  cHead.position.set(0.008, 0.555, 0.008);
+  const cTorso = new Mesh(new CylinderGeometry(0.032, 0.024, 0.16, 10), bronze.material);
+  cTorso.position.set(0, 0.445, 0);
+  for (const s of [-1, 1] as const) {
+    const arm = new Mesh(new CylinderGeometry(0.013, 0.011, 0.18, 8), bronze.material);
+    arm.position.set(s * 0.095, 0.515, 0);
+    arm.rotation.z = Math.PI / 2 - s * 0.12;
+    corpus.add(arm);
+  }
+  const cloth = new Mesh(new CylinderGeometry(0.028, 0.034, 0.075, 10), clothGold.material);
+  cloth.position.set(0, 0.35, 0.004);
+  for (const s of [-1, 1] as const) {
+    const leg = new Mesh(new CylinderGeometry(0.014, 0.01, 0.16, 8), bronze.material);
+    leg.position.set(s * 0.012, 0.255, 0.002);
+    corpus.add(leg);
+  }
+  corpus.add(cHead, cTorso, cloth);
+
+  crossGroup.add(verticalCore, verticalTrim, horizontalCore, horizontalTrim, inriFace, corpus);
+  g.add(crossGroup);
+
+  // 3. Two tiny warm garden vigil lanterns beside the stone base
+  for (const s of [-1, 1] as const) {
+    const lantern = new Group();
+    lantern.position.set(s * 0.46, 0.06, 0.28);
+    const lBase = new Mesh(new CylinderGeometry(0.065, 0.078, 0.14, 8), stoneLight.material);
+    lBase.position.y = 0.07;
+    const flame = new Mesh(new SphereGeometry(0.038, 8, 6), candleGlow.material);
+    flame.position.y = 0.17;
+    const lCap = new Mesh(new ConeGeometry(0.085, 0.07, 8), stoneMid.material);
+    lCap.position.y = 0.23;
+    lantern.add(lBase, flame, lCap);
+    g.add(lantern);
+  }
+
+  // 4. Lush, varied little secluded flower garden (24 blossoms around the sanctuary)
+  for (let i = 0; i < 24; i += 1) {
+    const ang = (i / 24) * Math.PI * 2 + 0.15;
+    if (Math.sin(ang) > 0.72 && Math.abs(Math.cos(ang)) < 0.42) continue;
+    const ring = i % 2 === 0 ? 1.05 : 1.55;
+    const fx = Math.cos(ang) * ring;
+    const fz = Math.sin(ang) * ring;
+    const flower = new Group();
+    flower.position.set(fx, 0.06, fz);
+
+    const h = 0.16 + (i % 3) * 0.04;
+    const stem = new Mesh(new CylinderGeometry(0.012, 0.015, h, 6), stemMat.material);
+    stem.position.y = h * 0.5;
+    flower.add(stem);
+
+    const pMat = petalMats[i % petalMats.length]!;
+    for (let p = 0; p < 5; p += 1) {
+      const pa = (p / 5) * Math.PI * 2;
+      const petal = new Mesh(new SphereGeometry(0.044, 7, 5), pMat);
+      petal.position.set(Math.cos(pa) * 0.048, h, Math.sin(pa) * 0.048);
+      petal.scale.set(1.15, 0.45, 0.85);
+      flower.add(petal);
+    }
+    const center = new Mesh(new SphereGeometry(0.03, 7, 5), pollenMat.material);
+    center.position.y = h + 0.01;
+    flower.add(center);
+    g.add(flower);
+  }
+
+  // 5. Cozy shade tree framing the back-left of the secluded garden
+  const tree = new Group();
+  tree.position.set(-1.55, 0, -1.45);
+  const tTrunk = new Mesh(new CylinderGeometry(0.16, 0.24, 1.8, 10), barkMat.material);
+  tTrunk.position.y = 0.9;
+  tTrunk.castShadow = true;
+  const c1 = new Mesh(new SphereGeometry(0.95, 14, 10), canopyMat.material);
+  c1.position.set(0, 2.25, 0);
+  c1.castShadow = true;
+  const c2 = new Mesh(new SphereGeometry(0.72, 12, 8), canopyMat.material);
+  c2.position.set(0.55, 2.0, 0.25);
+  const c3 = new Mesh(new SphereGeometry(0.68, 12, 8), canopyMat.material);
+  c3.position.set(-0.48, 1.98, -0.18);
+  tree.add(tTrunk, c1, c2, c3);
+  g.add(tree);
+
+  // 6. Small rustic wooden garden bench tucked neatly to the right
+  const bench = new Group();
+  bench.position.set(1.42, 0, 0.62);
+  bench.rotation.y = -0.68;
+  const seat = new Mesh(new BoxGeometry(0.98, 0.07, 0.36), benchWood.material);
+  seat.position.y = 0.38;
+  seat.castShadow = true;
+  const backrest = new Mesh(new BoxGeometry(0.98, 0.24, 0.055), benchWood.material);
+  backrest.position.set(0, 0.58, -0.15);
+  backrest.rotation.x = -0.12;
+  backrest.castShadow = true;
+  for (const bx of [-0.38, 0.38]) {
+    const legF = new Mesh(new BoxGeometry(0.065, 0.38, 0.065), walnutBevel.material);
+    legF.position.set(bx, 0.19, 0.12);
+    const legB = new Mesh(new BoxGeometry(0.065, 0.62, 0.065), walnutBevel.material);
+    legB.position.set(bx, 0.31, -0.14);
+    bench.add(legF, legB);
+  }
+  bench.add(seat, backrest);
+  g.add(bench);
+
+  return {
+    group: g,
+    inspect: {
+      id: "crucifix",
+      title: "Petit jardin à l’écart",
+      line: "Un discret crucifix niché au cœur d’un petit jardin fleuri, loin du passage. Un coin paisible pour souffler.",
+      position: { x, z },
+    },
+  };
+}
+
 export function createEasterEggs(uniforms: RollingUniforms): EasterEggHandles {
   const group = new Group();
   group.name = "easter-eggs";
   const hell = createHelldiversCorner(uniforms);
   const axe = createLeviathanAxe(uniforms);
-  group.add(hell.group, axe.group);
+  const crucifix = createCrucifixShrine(uniforms);
+  group.add(hell.group, axe.group, crucifix.group);
 
   const timeUniform = { value: 0 };
   const flag = hell.flag;
@@ -536,7 +659,7 @@ export function createEasterEggs(uniforms: RollingUniforms): EasterEggHandles {
 
   return {
     group,
-    inspectables: [hell.inspect, axe.inspect],
+    inspectables: [hell.inspect, axe.inspect, crucifix.inspect],
     flag,
     timeUniform,
     update: (time: number) => {

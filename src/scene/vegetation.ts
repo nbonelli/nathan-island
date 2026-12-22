@@ -1,11 +1,16 @@
 import {
+  BufferGeometry,
   ConeGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
   CylinderGeometry,
   Group,
   InstancedMesh,
+  LatheGeometry,
   Matrix4,
   Object3D,
   SphereGeometry,
+  Vector2,
   Vector3,
 } from "three";
 import { NPCS } from "../data/npcs";
@@ -14,7 +19,53 @@ import { DOCK, HOME_PADS, POND, SANCTUARY } from "./layout";
 import { createToonStandard } from "./materials";
 import type { RollingUniforms } from "./rollingWorld";
 import { mulberry32 } from "./rng";
-import { createBarkTexture } from "./textures";
+import { createBarkTexture, createFoliageTexture } from "./textures";
+
+
+/** Flared-root tapered hardwood trunk (lathe). */
+function hardwoodTrunkGeometry(): LatheGeometry {
+  return new LatheGeometry([
+    new Vector2(0.0, 0.0),
+    new Vector2(0.42, 0.0),
+    new Vector2(0.36, 0.06),
+    new Vector2(0.24, 0.16),
+    new Vector2(0.19, 0.38),
+    new Vector2(0.16, 0.75),
+    new Vector2(0.14, 1.05),
+    new Vector2(0.11, 1.35),
+    new Vector2(0.0, 1.36),
+  ], 12).translate(0, -0.675, 0);
+}
+
+/** Sleek arched palm frond: tapered ribbon along +Z that rises, then droops gracefully. */
+function palmFrondGeometry(): BufferGeometry {
+  const segs = 14;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= segs; i += 1) {
+    const t = i / segs;
+    const z = 1.95 * t;
+    const y = 0.42 * Math.sin(t * Math.PI * 0.8) - 1.35 * t * t * t;
+    const serration = i % 2 === 0 ? 1 : 0.8;
+    const w = (0.035 + 0.24 * Math.sin(Math.PI * Math.pow(t, 0.6)) * (1 - 0.35 * t)) * serration;
+    const droopEdge = 0.05 * Math.sin(Math.PI * t);
+    pos.push(-w, y - droopEdge, z, 0, y + 0.025, z, w, y - droopEdge, z);
+    uv.push(0, t, 0.5, t, 1, t);
+  }
+  for (let i = 0; i < segs; i += 1) {
+    const a = i * 3;
+    const b = (i + 1) * 3;
+    idx.push(a, b, a + 1, a + 1, b, b + 1);
+    idx.push(a + 1, b + 1, a + 2, a + 2, b + 1, b + 2);
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
 
 const dummy = new Object3D();
 
@@ -34,14 +85,14 @@ type CullRecord = {
   positions: Vector3[];
 };
 
-type Spot = { x: number; y: number; z: number; s: number; ry: number };
+type Spot = { x: number; y: number; z: number; s: number; ry: number; rx?: number; rz?: number };
 
 function fillInstances(mesh: InstancedMesh, spots: Spot[]): void {
   const matrices: Matrix4[] = [];
   const positions: Vector3[] = [];
   spots.forEach((spot, i) => {
     dummy.position.set(spot.x, spot.y, spot.z);
-    dummy.rotation.set(0, spot.ry, 0);
+    dummy.rotation.set(spot.rx ?? 0, spot.ry, spot.rz ?? 0);
     dummy.scale.setScalar(spot.s);
     dummy.updateMatrix();
     const matrix = dummy.matrix.clone();
@@ -61,12 +112,14 @@ function softLeafMaterial(
   uniforms: RollingUniforms,
   underside: string,
 ): ReturnType<typeof createToonStandard> {
-  const painted = createToonStandard(color, uniforms, {
+  const painted = createToonStandard("#ffffff", uniforms, {
     flatShading: false,
-    roughness: 0.78,
+    roughness: 0.76,
     wind: true,
-    cacheKey: `leaf-${color}`,
+    cacheKey: `leaf-tex-${color}`,
   });
+  painted.material.map = createFoliageTexture(color, 2, 2);
+  painted.material.needsUpdate = true;
 
   const prev = painted.material.onBeforeCompile.bind(painted.material);
   const prevKey = painted.material.customProgramCacheKey?.bind(painted.material);
@@ -129,9 +182,9 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   palmTrunkMat.material.needsUpdate = true;
   const palmLeaf = softLeafMaterial("#4f9a3c", uniforms, "#2d6232");
   const rockMat = createToonStandard("#9a9080", uniforms, { roughness: 0.94 });
-  const leafWarm = softLeafMaterial("#57a83e", uniforms, "#2f6e3a");
-  const leafBright = softLeafMaterial("#6fbf45", uniforms, "#3a7a3c");
-  const firLeaf = softLeafMaterial("#2f6e3a", uniforms, "#1f4a2c");
+  const leafWarm = softLeafMaterial("#5cb544", uniforms, "#2f6e3a");
+  const leafBright = softLeafMaterial("#8ad050", uniforms, "#3a7a3c");
+  const firLeaf = softLeafMaterial("#3a7f44", uniforms, "#1f4a2c");
   const flowerA = createToonStandard("#f2c14e", uniforms, {
     wind: true,
     cacheKey: "flower-a",
@@ -163,11 +216,14 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   for (let i = 0; i < 38; i += 1) {
     const a = rand() * Math.PI * 2;
     const r = 7 + rand() * (ISLAND_RADIUS - 9.5);
-    const x = Math.cos(a) * r;
+    let x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
+    // Keep the spawn camera corridor (in front of Nathan's house) clear.
+    if (z > 6 && z < 32 && Math.abs(x) < 9) x += x < 0 ? -7 : 7;
     if (occupy(x, z)) continue;
     if (Math.hypot(x - -11.5, z - -17.2) < 5.8) continue;
     if (Math.hypot(x - 12.5, z - -3.5) < 4.6) continue;
+    if (Math.hypot(x - 16.4, z - 9.6) < 4.4) continue;
     const kind: "broad" | "fir" = rand() > 0.78 ? "fir" : "broad";
     const tree: TreeSpec = {
       x,
@@ -208,16 +264,23 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   const firSpots: Spot[] = [];
   const palmTrunkSpots: Spot[] = [];
   const palmLeafSpots: Spot[] = [];
+  const coconutSpots: Spot[] = [];
   const fruitSpots: Array<Spot & { kind: "orange" | "apple" | "peach" }> = [];
   const fruitTrees: VegetationHandles["fruitTrees"] = [];
 
   const crownOffsets = [
-    { x: 0, y: 1.7, z: 0, s: 1 },
-    { x: 0.55, y: 1.45, z: 0.2, s: 0.72 },
-    { x: -0.5, y: 1.5, z: -0.15, s: 0.7 },
-    { x: 0.15, y: 1.55, z: -0.55, s: 0.68 },
-    { x: -0.1, y: 2.05, z: 0.15, s: 0.62 },
-    { x: 0.35, y: 1.85, z: 0.4, s: 0.55 },
+    // Lower tier: wide puffy side lobes
+    { x: 0.0, y: 1.5, z: 0.0, s: 0.9 },
+    { x: 0.74, y: 1.44, z: 0.1, s: 0.66 },
+    { x: -0.72, y: 1.46, z: -0.08, s: 0.66 },
+    { x: 0.1, y: 1.42, z: 0.72, s: 0.64 },
+    { x: -0.1, y: 1.44, z: -0.7, s: 0.64 },
+    // Middle tier
+    { x: 0.44, y: 1.98, z: -0.3, s: 0.68 },
+    { x: -0.46, y: 2.0, z: 0.28, s: 0.68 },
+    { x: 0.02, y: 2.0, z: 0.04, s: 0.74 },
+    // Sunlit top puff
+    { x: 0.04, y: 2.5, z: 0.0, s: 0.6 },
   ];
 
   for (const tree of trees) {
@@ -230,13 +293,25 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
         s: tree.s,
         ry: tree.ry,
       });
-      for (let L = 0; L < 6; L += 1) {
-        const ang = tree.ry + (L / 6) * Math.PI * 2;
+      for (let L = 0; L < 7; L += 1) {
+        const ang = tree.ry + (L / 7) * Math.PI * 2;
         palmLeafSpots.push({
-          x: tree.x + Math.cos(ang) * 0.35 * tree.s,
-          y: 2.15 * tree.s,
-          z: tree.z + Math.sin(ang) * 0.35 * tree.s,
-          s: tree.s * (0.85 + (L % 2) * 0.15),
+          x: tree.x,
+          y: 2.2 * tree.s,
+          z: tree.z,
+          s: tree.s * (0.9 + (L % 2) * 0.12),
+          ry: ang,
+          // alternate fronds: some arch higher, some droop lower
+          rx: L % 2 === 0 ? 0.12 : -0.18,
+        });
+      }
+      for (let c = 0; c < 3; c += 1) {
+        const ang = tree.ry + 0.6 + (c / 3) * Math.PI * 2;
+        coconutSpots.push({
+          x: tree.x + Math.cos(ang) * 0.16 * tree.s,
+          y: 2.02 * tree.s,
+          z: tree.z + Math.sin(ang) * 0.16 * tree.s,
+          s: tree.s,
           ry: ang,
         });
       }
@@ -258,15 +333,28 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
       s: tree.s * 0.72,
       ry: tree.ry + 0.4,
     });
+    if (tree.kind !== "fir") {
+      for (let b = 0; b < 2; b += 1) {
+        const a = tree.ry + b * Math.PI + 0.5;
+        forkSpots.push({
+          x: tree.x + Math.cos(a) * 0.22 * tree.s,
+          y: 1.28 * tree.s,
+          z: tree.z + Math.sin(a) * 0.22 * tree.s,
+          s: tree.s * 0.6,
+          ry: -a,
+          rz: 0.75,
+        });
+      }
+    }
 
     if (tree.kind === "fir") {
       for (let t = 0; t < 4; t += 1) {
         firSpots.push({
           x: tree.x,
-          y: (1.05 + t * 0.5) * tree.s,
+          y: (0.95 + t * 0.46) * tree.s,
           z: tree.z,
-          s: (1.2 - t * 0.2) * tree.s,
-          ry: tree.ry,
+          s: (1.12 - t * 0.2) * tree.s,
+          ry: tree.ry + t * 0.4,
         });
       }
     } else {
@@ -286,10 +374,10 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
       for (let f = 0; f < 4; f += 1) {
         const ang = tree.ry + f * 1.7;
         fruitSpots.push({
-          x: tree.x + Math.cos(ang) * 0.55 * tree.s,
-          y: (1.45 + (f % 2) * 0.25) * tree.s,
-          z: tree.z + Math.sin(ang) * 0.55 * tree.s,
-          s: 0.55 * tree.s,
+          x: tree.x + Math.cos(ang) * 1.02 * tree.s,
+          y: (1.36 + (f % 2) * 0.34) * tree.s,
+          z: tree.z + Math.sin(ang) * 0.95 * tree.s,
+          s: 1.05 * tree.s,
           ry: ang,
           kind: tree.fruit,
         });
@@ -298,7 +386,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   }
 
   const trunks = new InstancedMesh(
-    new CylinderGeometry(0.11, 0.28, 1.35, 8),
+    hardwoodTrunkGeometry(),
     trunkMat.material,
     Math.max(trunkSpots.length, 1),
   );
@@ -314,7 +402,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   fillInstances(forks, forkSpots);
 
   const crowns = new InstancedMesh(
-    new SphereGeometry(0.78, 8, 7),
+    new SphereGeometry(0.78, 16, 12),
     leafWarm.material,
     Math.max(crownSpots.length, 1),
   );
@@ -322,18 +410,31 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   fillInstances(crowns, crownSpots);
 
   const crownsHi = new InstancedMesh(
-    new SphereGeometry(0.62, 8, 7),
+    new SphereGeometry(0.62, 14, 10),
     leafBright.material,
     Math.max(Math.ceil(crownSpots.length * 0.35), 1),
   );
   crownsHi.customDepthMaterial = leafBright.depth;
   fillInstances(
     crownsHi,
-    crownSpots.filter((_, i) => i % 3 === 0).map((s) => ({ ...s, y: s.y + 0.15 })),
+    crownSpots.filter((s) => s.y > 1.9).map((s) => ({ ...s, y: s.y + 0.12, s: s.s * 0.82 })),
   );
 
+  const firSkirtGeo = new SphereGeometry(1, 18, 12);
+  {
+    const fp = firSkirtGeo.attributes.position!;
+    for (let i = 0; i < fp.count; i += 1) {
+      const x = fp.getX(i), y = fp.getY(i), z = fp.getZ(i);
+      const ang = Math.atan2(z, x);
+      const scallop = 1 + 0.07 * Math.cos(ang * 8);
+      const droop = y < 0 ? 0.22 * (x * x + z * z) : 0;
+      fp.setXYZ(i, x * scallop, y * 0.46 - droop, z * scallop);
+    }
+    fp.needsUpdate = true;
+    firSkirtGeo.computeVertexNormals();
+  }
   const firs = new InstancedMesh(
-    new ConeGeometry(0.85, 1.15, 7),
+    firSkirtGeo,
     firLeaf.material,
     Math.max(firSpots.length, 1),
   );
@@ -341,7 +442,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   fillInstances(firs, firSpots);
 
   const orangeMesh = new InstancedMesh(
-    new SphereGeometry(0.14, 6, 5),
+    new SphereGeometry(0.16, 12, 9),
     orange.material,
     Math.max(fruitSpots.filter((f) => f.kind === "orange").length, 1),
   );
@@ -353,7 +454,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   );
 
   const appleMesh = new InstancedMesh(
-    new SphereGeometry(0.14, 6, 5),
+    new SphereGeometry(0.16, 12, 9),
     apple.material,
     Math.max(fruitSpots.filter((f) => f.kind === "apple").length, 1),
   );
@@ -365,7 +466,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   );
 
   const peachMesh = new InstancedMesh(
-    new SphereGeometry(0.14, 6, 5),
+    new SphereGeometry(0.16, 12, 9),
     peach.material,
     Math.max(fruitSpots.filter((f) => f.kind === "peach").length, 1),
   );
@@ -414,8 +515,9 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   for (let i = 0; i < 28; i += 1) {
     const a = rand() * Math.PI * 2;
     const r = 6 + rand() * 13;
-    const x = Math.cos(a) * r;
+    let x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
+    if (z > 6 && z < 32 && Math.abs(x) < 9) x += x < 0 ? -7 : 7;
     if (occupy(x, z)) continue;
     bushSpots.push({ x, y: 0.35, z, s: 0.7 + rand() * 0.5, ry: rand() * 6 });
   }
@@ -453,17 +555,24 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
   palmTrunks.customDepthMaterial = palmTrunkMat.depth;
   fillInstances(palmTrunks, palmTrunkSpots);
 
+  palmLeaf.material.side = DoubleSide;
   const palmLeaves = new InstancedMesh(
-    new ConeGeometry(0.55, 1.1, 5),
+    palmFrondGeometry(),
     palmLeaf.material,
     Math.max(palmLeafSpots.length, 1),
   );
   palmLeaves.customDepthMaterial = palmLeaf.depth;
-  // Tip leaves outward: rotate cones roughly horizontal via instance ry only.
-  fillInstances(
-    palmLeaves,
-    palmLeafSpots.map((s) => ({ ...s, y: s.y - 0.15 })),
+  // Fronds are built along +Z and radiate outward via instance ry.
+  fillInstances(palmLeaves, palmLeafSpots);
+
+  const coconutMat = createToonStandard("#7a4e2a", uniforms, { flatShading: false });
+  const coconuts = new InstancedMesh(
+    new SphereGeometry(0.13, 10, 8),
+    coconutMat.material,
+    Math.max(coconutSpots.length, 1),
   );
+  coconuts.customDepthMaterial = coconutMat.depth;
+  fillInstances(coconuts, coconutSpots);
 
   const rockColliders: Array<{ x: number; z: number; r: number }> = [];
   const rockSpots: Spot[] = [];
@@ -493,6 +602,7 @@ export function createVegetation(uniforms: RollingUniforms): VegetationHandles {
     firs,
     palmTrunks,
     palmLeaves,
+    coconuts,
     rocks,
     orangeMesh,
     appleMesh,

@@ -1,3 +1,4 @@
+import { createWoodTexture } from "./textures";
 import {
   BoxGeometry,
   CylinderGeometry,
@@ -16,7 +17,9 @@ export type Bench = {
 };
 
 export function createBenches(uniforms: RollingUniforms): Bench[] {
-  const wood = createToonStandard("#8a6238", uniforms);
+  const wood = createToonStandard("#ffffff", uniforms, { roughness: 0.85, cacheKey: "bench-wood-tex" });
+  wood.material.map = createWoodTexture("#9a6c3e", 2, 1);
+  wood.material.needsUpdate = true;
   const benches: Bench[] = [];
   const spots = [
     { x: PLAZA.x + 3.2, z: PLAZA.z + 2.4, ry: -0.4 },

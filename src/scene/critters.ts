@@ -611,12 +611,27 @@ export function updateCritters(
     const t = time + actor.phase;
     if (actor.def.kind === "bug") {
       actor.group.visible = true;
-      actor.group.position.x = actor.home.x + Math.sin(t * 1.3) * 0.8;
-      actor.group.position.z = actor.home.z + Math.cos(t * 1.1) * 0.8;
-      actor.group.position.y = actor.home.y + Math.sin(t * 2.2) * 0.15;
+      // Lively figure-eight flight with gentle bobbing, facing the direction of travel.
+      const px = actor.home.x + Math.sin(t * 0.9) * 1.1 + Math.sin(t * 2.3 + actor.phase) * 0.18;
+      const pz = actor.home.z + Math.sin(t * 1.8) * 0.55 + Math.cos(t * 0.7) * 0.3;
+      const vx = px - actor.group.position.x;
+      const vz = pz - actor.group.position.z;
+      actor.group.position.x = px;
+      actor.group.position.z = pz;
+      actor.group.position.y =
+        actor.home.y + Math.sin(t * 2.6) * 0.18 + Math.sin(t * 5.1 + actor.phase) * 0.05;
+      if (Math.hypot(vx, vz) > 1e-4) {
+        const desired = Math.atan2(vx, vz);
+        let diff = desired - actor.group.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        actor.group.rotation.y += diff * 0.12;
+      }
+      actor.group.rotation.z = Math.sin(t * 1.8) * 0.12;
       const wings = actor.group.userData.wings as Mesh[] | undefined;
       if (wings) {
-        const flap = Math.sin(t * 18) * 0.65;
+        // Smooth wing flap with a slight pause at the top of each stroke.
+        const flap = Math.sin(t * 17 + actor.phase) * 0.75 + Math.sin(t * 34) * 0.08;
         wings.forEach((w, i) => {
           w.rotation.z = i % 2 === 0 ? flap : -flap;
         });

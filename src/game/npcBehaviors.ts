@@ -1,7 +1,7 @@
 import { Group, Sprite, SpriteMaterial, CanvasTexture, Vector3 } from "three";
 import type { NpcDefinition } from "../data/npcs";
 import type { ActorHandles } from "../scene/characters";
-import { faceToward } from "../scene/characters";
+
 
 export type EmoteKind = "wave" | "joy" | "clap" | "think" | "music" | "surprise" | "call";
 
@@ -19,6 +19,21 @@ export type NpcRuntime = {
   walkPhase: number;
   bubble: HTMLDivElement | null;
 };
+
+/** Smoothly rotate a group toward a yaw (shortest arc). */
+function turnTowardYaw(group: Group, desired: number, dt: number, rate = 7): void {
+  let diff = desired - group.rotation.y;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  group.rotation.y += diff * (1 - Math.exp(-dt * rate));
+}
+
+function turnToward(group: Group, target: Vector3, dt: number, rate = 7): void {
+  const dx = target.x - group.position.x;
+  const dz = target.z - group.position.z;
+  if (Math.hypot(dx, dz) < 0.01) return;
+  turnTowardYaw(group, Math.atan2(dx, dz), dt, rate);
+}
 
 const CALL_LINES = ["Hé !", "Par ici !"] as const;
 
@@ -162,7 +177,7 @@ export function updateNpcBehaviors(
       showEmote(runtime, "surprise", emoteParent, 1.2);
       runtime.actor.triggerHop?.();
     }
-    faceToward(runtime.actor.group, playerPos);
+    turnToward(runtime.actor.group, playerPos, dt, 5.5);
     runtime.waveT = Math.max(runtime.waveT, 0.8);
   } else if (dist > 5.5) {
     runtime.noticed = false;
@@ -173,7 +188,7 @@ export function updateNpcBehaviors(
     const step = 2.4 * dt;
     runtime.actor.group.position.x += (dx / dist) * step;
     runtime.actor.group.position.z += (dz / dist) * step;
-    faceToward(runtime.actor.group, playerPos);
+    turnToward(runtime.actor.group, playerPos, dt, 8);
     moving = true;
   } else if (dist >= 3.2) {
     // Gentle home patrol.
@@ -187,7 +202,7 @@ export function updateNpcBehaviors(
     if (pd > 0.08) {
       runtime.actor.group.position.x += (pdx / pd) * 1.1 * dt;
       runtime.actor.group.position.z += (pdz / pd) * 1.1 * dt;
-      runtime.actor.group.rotation.y = Math.atan2(pdx, pdz);
+      turnTowardYaw(runtime.actor.group, Math.atan2(pdx, pdz), dt, 4.5);
       moving = true;
     }
   }
@@ -209,11 +224,17 @@ export function updateNpcBehaviors(
 
   if (moving) runtime.walkPhase += dt * 9;
   runtime.actor.setWalk(runtime.walkPhase, moving);
+  // Bouncy ACNH gait: two hops per stride + playful side-to-side waddle.
   runtime.actor.group.position.y = moving
-    ? Math.abs(Math.sin(runtime.walkPhase)) * 0.09
-    : 0;
+    ? Math.abs(Math.sin(runtime.walkPhase)) * 0.15
+    : Math.sin((opts?.elapsed ?? 0) * 2.2 + runtime.patrolAngle) * 0.012;
+  runtime.actor.group.rotation.z = moving
+    ? Math.sin(runtime.walkPhase) * 0.07
+    : runtime.actor.group.rotation.z * Math.exp(-dt * 8);
 
-  let lookYaw = 0;
+  // Idle life: look around curiously when nobody is close.
+  const t = opts?.elapsed ?? 0;
+  let lookYaw = Math.sin(t * 0.55 + runtime.patrolAngle * 2.3) * 0.5;
   if (dist < 6.5) {
     const desired = Math.atan2(dx, dz);
     let diff = desired - runtime.actor.group.rotation.y;

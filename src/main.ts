@@ -189,8 +189,19 @@ player.toolSlot.add(netTool, rodTool);
 const worldBobber = createWorldBobber(rolling);
 const fishingLine = createFishingLine();
 const splashRing = createSplashRing(rolling);
+const splashRing2 = createSplashRing(rolling);
+const rippleRing = createSplashRing(rolling);
+const rippleRing2 = createSplashRing(rolling);
 const catchStars = createCatchStars(rolling);
-scene.add(worldBobber, fishingLine, splashRing, catchStars);
+scene.add(
+  worldBobber,
+  fishingLine,
+  splashRing,
+  splashRing2,
+  rippleRing,
+  rippleRing2,
+  catchStars,
+);
 const tipWorld = new Vector3();
 const bobberWorld = new Vector3();
 
@@ -235,6 +246,10 @@ type FishSession = {
   hookWindow: number;
   bobberX: number;
   bobberZ: number;
+  /** Seconds since the cast started (rod wind-up + flick + bobber flight). */
+  castT: number;
+  castFromX: number;
+  castFromZ: number;
 };
 type CatchShowcase = {
   actor: CritterActor;
@@ -246,6 +261,16 @@ let catchShowcase: CatchShowcase | null = null;
 let swingT = 0;
 let celebrateT = 0;
 let splashT = 0;
+let splashLife = 0.55;
+const CAST_DURATION = 0.95;
+const CAST_RELEASE = 0.42;
+let pendingBug: CritterActor | null = null;
+let netSwingT = 0;
+const NET_SWING = 0.72;
+const NET_HIT = 0.46;
+let rippleT = 0;
+let rippleX = 0;
+let rippleZ = 0;
 
 const syncTools = (slot: 0 | 1 | 2) => {
   netTool.visible = slot === 1;
@@ -349,7 +374,38 @@ function clearFishingVisuals(): void {
   worldBobber.visible = false;
   fishingLine.visible = false;
   splashRing.visible = false;
+  splashRing2.visible = false;
+  rippleRing.visible = false;
+  rippleRing2.visible = false;
+  rippleT = 0;
 }
+
+function setRingOpacity(ring: Mesh, opacity: number): void {
+  const mat = ring.material;
+  if (!Array.isArray(mat) && "opacity" in mat) mat.opacity = opacity;
+}
+
+function splashAt(x: number, z: number, life: number): void {
+  splashT = life;
+  splashLife = life;
+  splashRing.visible = true;
+  splashRing.position.set(x, -0.35, z);
+  splashRing2.position.set(x, -0.35, z);
+}
+
+/** Expanding concentric ripples that keep breathing around the floating bobber. */
+function updateBobberRipples(time: number, x: number, z: number, strength: number): void {
+  const rings = [rippleRing, rippleRing2];
+  rings.forEach((ring, i) => {
+    const u = (time * 0.55 + i * 0.5) % 1;
+    ring.visible = true;
+    ring.position.set(x, -0.36, z);
+    ring.scale.setScalar(0.35 + u * 1.25);
+    setRingOpacity(ring, (1 - u) * 0.5 * strength);
+  });
+}
+
+const easeOut = (u: number) => 1 - (1 - u) * (1 - u);
 
 function startCatchShowcase(actor: CritterActor): void {
   actor.caught = true;
@@ -559,13 +615,18 @@ function tick(): void {
     } else if (sitting) {
       sitting = false;
       player.group.position.y = 0;
-    } else if (tool === 1 && bug) {
-      swingT = 0.35;
-      catchCritter(bug);
+    } else if (tool === 1 && bug && !pendingBug) {
+      // Wind-up then downward swoop; the catch lands when the net hits.
+      pendingBug = bug;
+      netSwingT = 0;
+      hasWalkTarget = false;
+      const bdx = bug.group.position.x - player.group.position.x;
+      const bdz = bug.group.position.z - player.group.position.z;
+      if (Math.hypot(bdx, bdz) > 0.05) player.group.rotation.y = Math.atan2(bdx, bdz);
+    } else if (tool === 2 && fishSession && fishSession.castT < CAST_DURATION) {
+      // Bobber still flying: ignore hook presses.
     } else if (tool === 2 && fishSession?.waitingHook) {
-      splashT = 0.55;
-      splashRing.visible = true;
-      splashRing.position.set(fishSession.bobberX, -0.35, fishSession.bobberZ);
+      splashAt(fishSession.bobberX, fishSession.bobberZ, 0.6);
       catchCritter(fishSession.actor);
     } else if (tool === 2 && fish && !fishSession) {
       const shadow = fish.shadow!;
@@ -579,13 +640,13 @@ function tick(): void {
         hookWindow: 0,
         bobberX: bx,
         bobberZ: bz,
+        castT: 0,
+        castFromX: player.group.position.x,
+        castFromZ: player.group.position.z,
       };
-      worldBobber.visible = true;
-      worldBobber.position.set(bx, -0.32, bz);
+      worldBobber.visible = false;
       faceFish(fish);
-      splashT = 0.35;
-      splashRing.visible = true;
-      splashRing.position.set(bx, -0.35, bz);
+      hasWalkTarget = false;
     } else if (tool === 0 && nearbyTree) {
       const color =
         nearbyTree.fruit === "apple"
@@ -611,7 +672,31 @@ function tick(): void {
     }
   }
 
-  if (fishSession && !fishSession.waitingHook) {
+  let casting = false;
+  if (fishSession && fishSession.castT < CAST_DURATION) {
+    casting = true;
+    fishSession.castT += dt;
+    const yaw = player.group.rotation.y;
+    const sx = fishSession.castFromX + Math.sin(yaw) * 0.45;
+    const sz = fishSession.castFromZ + Math.cos(yaw) * 0.45;
+    if (fishSession.castT < CAST_RELEASE) {
+      worldBobber.visible = false;
+    } else {
+      const u = Math.min(1, (fishSession.castT - CAST_RELEASE) / (CAST_DURATION - CAST_RELEASE));
+      const e = easeOut(u);
+      worldBobber.visible = true;
+      worldBobber.position.set(
+        sx + (fishSession.bobberX - sx) * e,
+        0.9 * (1 - u) - 0.32 * u + Math.sin(u * Math.PI) * 1.5,
+        sz + (fishSession.bobberZ - sz) * e,
+      );
+      if (u >= 1) {
+        worldBobber.position.set(fishSession.bobberX, -0.32, fishSession.bobberZ);
+        splashAt(fishSession.bobberX, fishSession.bobberZ, 0.45);
+        fishSession.nextTap = clock.elapsedTime + 0.7 + Math.random() * 0.5;
+      }
+    }
+  } else if (fishSession && !fishSession.waitingHook) {
     // Bobber breathes on the water.
     worldBobber.position.set(
       fishSession.bobberX,
@@ -620,16 +705,14 @@ function tick(): void {
     );
     if (clock.elapsedTime >= fishSession.nextTap) {
       fishSession.taps += 1;
-      splashT = 0.28;
-      splashRing.visible = true;
-      splashRing.position.set(fishSession.bobberX, -0.35, fishSession.bobberZ);
+      splashAt(fishSession.bobberX, fishSession.bobberZ, 0.3);
       if (fishSession.actor.shadow) {
         fishSession.actor.shadow.rotation.y += 0.9;
       }
       if (fishSession.taps >= 1 + Math.floor(Math.random() * 3)) {
         fishSession.waitingHook = true;
         fishSession.hookWindow = 1.7;
-        splashT = 0.5;
+        splashAt(fishSession.bobberX, fishSession.bobberZ, 0.55);
         for (const runtime of npcRuntimes) {
           const dist = Math.hypot(
             player.group.position.x - runtime.actor.group.position.x,
@@ -642,8 +725,9 @@ function tick(): void {
       }
     }
   }
-  if (fishSession?.waitingHook) {
-    worldBobber.position.y = -0.28 + Math.sin(clock.elapsedTime * 14) * 0.06;
+  if (fishSession?.waitingHook && !casting) {
+    // Bite! Bobber gets yanked under and bobs frantically.
+    worldBobber.position.y = -0.4 + Math.sin(clock.elapsedTime * 16) * 0.05;
     fishSession.hookWindow -= dt;
     if (fishSession.hookWindow <= 0) {
       clearFishingVisuals();
@@ -661,11 +745,24 @@ function tick(): void {
         worldBobber.position.y,
         fishSession.bobberZ,
       );
+      if (casting && !worldBobber.visible) {
+        bobberWorld.set(
+          tipWorld.x + Math.sin(player.group.rotation.y) * 0.1,
+          tipWorld.y - 0.35,
+          tipWorld.z + Math.cos(player.group.rotation.y) * 0.1,
+        );
+      } else {
+        bobberWorld.set(
+          worldBobber.position.x,
+          worldBobber.position.y,
+          worldBobber.position.z,
+        );
+      }
       updateFishingLine(
         fishingLine,
         tipWorld,
         bobberWorld,
-        fishSession.waitingHook ? 0.15 : 0.4,
+        casting ? 0.12 : fishSession.waitingHook ? 0.04 : 0.38,
       );
     }
   } else if (!fishSession) {
@@ -674,13 +771,48 @@ function tick(): void {
 
   if (splashT > 0) {
     splashT -= dt;
-    const s = 0.6 + (0.55 - Math.min(splashT, 0.55)) * 2.2;
-    splashRing.scale.setScalar(s);
-    const mat = splashRing.material;
-    if (!Array.isArray(mat) && "opacity" in mat) {
-      mat.opacity = Math.max(0, splashT * 1.4);
+    const u = 1 - Math.max(0, splashT) / splashLife;
+    splashRing.scale.setScalar(0.45 + u * 1.6);
+    setRingOpacity(splashRing, Math.max(0, (1 - u) * 0.8));
+    const u2 = Math.max(0, u - 0.22) / 0.78;
+    splashRing2.visible = u > 0.22 && splashT > 0;
+    splashRing2.scale.setScalar(0.35 + u2 * 1.3);
+    setRingOpacity(splashRing2, Math.max(0, (1 - u2) * 0.6));
+    if (splashT <= 0) {
+      splashRing.visible = false;
+      splashRing2.visible = false;
     }
-    if (splashT <= 0) splashRing.visible = false;
+  }
+
+  if (fishSession && !casting && !catchShowcase) {
+    rippleT = 1;
+    rippleX = fishSession.bobberX;
+    rippleZ = fishSession.bobberZ;
+    updateBobberRipples(
+      clock.elapsedTime,
+      rippleX,
+      rippleZ,
+      fishSession.waitingHook ? 1.3 : 1,
+    );
+  } else if (rippleT > 0 && !casting) {
+    rippleT = Math.max(0, rippleT - dt * 1.5);
+  } else {
+    rippleRing.visible = false;
+    rippleRing2.visible = false;
+  }
+
+  // Net swing: wind-up overhead, then a crisp downward swoop.
+  if (pendingBug && evidence !== "net") {
+    netSwingT += dt;
+    if (netSwingT >= NET_HIT) {
+      const target = pendingBug;
+      pendingBug = null;
+      const d = Math.hypot(
+        target.group.position.x - player.group.position.x,
+        target.group.position.z - player.group.position.z,
+      );
+      if (!target.caught && d < 2.4) catchCritter(target);
+    }
   }
 
   if (catchShowcase) {
@@ -722,10 +854,7 @@ function tick(): void {
     if (catchShowcase.t <= 0) finishCatchShowcase();
   }
 
-  if (swingT > 0) {
-    swingT -= dt;
-    player.rightArm.rotation.x = -1.2 * (swingT / 0.35);
-  }
+  void swingT;
 
   let moving = false;
   if (!overlay.isDialogueOpen() && !sitting && !catchShowcase) {
@@ -752,6 +881,47 @@ function tick(): void {
         player.group.rotation.y = Math.atan2(dx, dz);
         moving = true;
       }
+    }
+  }
+
+  // Tool animations override the walk pose (applied after setWalk).
+  if (fishSession && !catchShowcase) {
+    const c = fishSession.castT;
+    let armX: number;
+    if (c < 0.25) {
+      armX = -0.55 - (c / 0.25) * 1.55; // wind-up: rod swings back overhead
+    } else if (c < CAST_RELEASE) {
+      const u = (c - 0.25) / (CAST_RELEASE - 0.25);
+      armX = -2.1 + easeOut(u) * 1.35; // flick forward
+    } else {
+      const settle = Math.min(1, (c - CAST_RELEASE) / 0.5);
+      armX = -0.75 - 0.3 * settle;
+    }
+    if (fishSession.waitingHook && !casting) {
+      armX = -1.25 + Math.sin(clock.elapsedTime * 18) * 0.06; // rod tip pulled down by the bite
+    }
+    player.rightArm.rotation.x = armX;
+    player.rightArm.rotation.z = 0.26;
+    player.leftArm.rotation.x = -0.55;
+  }
+  if (netSwingT < NET_SWING && (pendingBug || netSwingT > 0)) {
+    if (!pendingBug) netSwingT += dt;
+    const u = Math.min(1, netSwingT / NET_SWING);
+    let armX: number;
+    if (u < 0.4) {
+      armX = -0.3 - (u / 0.4) * 2.35; // wind-up high behind the head
+    } else if (u < 0.68) {
+      const k = (u - 0.4) / 0.28;
+      armX = -2.65 + k * k * 2.25; // fast downward swoop
+    } else {
+      const k = (u - 0.68) / 0.32;
+      armX = -0.4 - 0.1 * (1 - k);
+    }
+    player.rightArm.rotation.x = armX;
+    player.rightArm.rotation.z = 0.26 + (u < 0.4 ? u * 0.6 : 0.24 * (1 - u));
+    player.leftArm.rotation.x = -0.35;
+    if (!moving) {
+      player.group.position.y = u > 0.4 && u < 0.75 ? Math.sin(((u - 0.4) / 0.35) * Math.PI) * 0.08 : 0;
     }
   }
 
@@ -993,6 +1163,63 @@ if (evidence === "catch") {
       350,
     );
   }
+} else if (evidence === "fishing") {
+  // Pier fishing still: cast already landed, line + bobber + ripples on turquoise water beside the pier.
+  evidenceCamLock = true;
+  overlay.setTool(2);
+  syncTools(2);
+  const fishActor =
+    critters.actors.find((a) => a.def.kind === "fish" && !a.caught && a.shadow) ?? null;
+  const px = DOCK.x + 0.6;
+  const pz = DOCK.z + 3.6;
+  // Beside the pier tip (deck is |x| < 1.3), past the beach lip (radius 26.5) on open ocean.
+  const bx = DOCK.x + 3.0;
+  const bz = DOCK.z + 6.6;
+  player.group.position.set(px, 0, pz);
+  player.group.rotation.y = Math.atan2(bx - px, bz - pz);
+  if (fishActor) {
+    fishSession = {
+      actor: fishActor,
+      taps: 0,
+      nextTap: 1e9,
+      waitingHook: false,
+      hookWindow: 0,
+      bobberX: bx,
+      bobberZ: bz,
+      castT: CAST_DURATION,
+      castFromX: px,
+      castFromZ: pz,
+    };
+    worldBobber.visible = true;
+    worldBobber.position.set(bx, -0.32, bz);
+    if (fishActor.shadow) fishActor.shadow.position.set(bx + 0.5, -0.48, bz + 0.4);
+  }
+  camera.position.set(DOCK.x - 4.4, 3.3, DOCK.z + 0.6);
+  camera.lookAt(DOCK.x + 1.4, 0.1, DOCK.z + 5.2);
+} else if (evidence === "net") {
+  // Bug-net action still: outdoors on the east meadow, next to flowers, trees and butterflies.
+  overlay.setTool(1);
+  syncTools(1);
+  const bx = 13.2;
+  const bz = 6.4;
+  player.group.position.set(bx - 0.2, 0, bz + 1.25);
+  player.group.rotation.y = Math.PI;
+  const bugs = critters.actors.filter((a) => a.def.kind === "bug" && !a.caught);
+  const offsets = [
+    [0.25, 0.1, 0.75],
+    [-1.6, 0.9, 0.2],
+    [1.7, 1.0, -0.9],
+  ];
+  bugs.slice(0, offsets.length).forEach((bug, i) => {
+    const [ox, oy, oz] = offsets[i]!;
+    bug.home.set(bx + ox!, oy!, bz + oz!);
+    bug.group.position.copy(bug.home);
+  });
+  if (bugs[0]) pendingBug = bugs[0];
+  netSwingT = 0.36;
+  evidenceCamLock = true;
+  camera.position.set(bx + 2.6, 2.4, bz + 4.4);
+  camera.lookAt(bx - 0.2, 0.9, bz + 0.4);
 } else if (evidence === "village") {
   // Sunny plaza showcase: sole human player surrounded by original ACNH animal villagers
   evidenceCamLock = true;
